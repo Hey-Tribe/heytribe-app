@@ -1,5 +1,5 @@
 // Makes the phone screenshots used on the website (assets/f, assets/f/sm, assets/f/es, assets/f/es/sm)
-// from the sample family in the real app, framed as a phone. Run: npm run build:app && node tools/screenshots.mjs [names...]
+// from the sample family in the real app, framed as a phone. Run: npm run build && npm start, then node tools/screenshots.mjs [names...]
 // Then convert: python3 tools/screenshots-webp.py
 import { siteFile } from "./site-file.mjs";
 import http from "node:http";
@@ -13,10 +13,9 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 const server = http.createServer((req, res) => {
   if (req.url.startsWith("/__frame?")) { res.writeHead(200, { "content-type": "text/html" }); return res.end(FRAME(new URL(req.url, "http://x").searchParams.get("src"))); }
-  let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
-  const f = siteFile(root, p);
-  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
+  // the app is a Next.js page now: pass requests to the running server (SITE_URL, default npm start on port 3000)
+  const SITE = process.env.SITE_URL || "http://localhost:3000";
+  return fetch(SITE + req.url).then(async r => { res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/octet-stream" }); res.end(Buffer.from(await r.arrayBuffer())); }).catch(() => { res.writeHead(502); res.end(); });
 }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 

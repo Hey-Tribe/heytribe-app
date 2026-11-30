@@ -1,6 +1,6 @@
 // Store screenshots from the sample family, no frame: mobile/store/screenshots/{ios,android}/{en,es}/NN-name.png
 // iPhone 6.9" = 1320 x 2868 (440 x 956 at 3x). Google Play phone = 1080 x 2160 (360 x 720 at 3x, 2:1).
-// Run: npm run build:app && node tools/store-screenshots.mjs
+// Run: npm run build && npm start, then node tools/store-screenshots.mjs
 // Spanish shots swap the sample family's own words (events, chores, lists...) using tools/sample-es.json.
 import { siteFile } from "./site-file.mjs";
 import http from "node:http";
@@ -11,10 +11,9 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
-  const f = siteFile(root, p);
-  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
+  // the app is a Next.js page now: pass requests to the running server (SITE_URL, default npm start on port 3000)
+  const SITE = process.env.SITE_URL || "http://localhost:3000";
+  return fetch(SITE + req.url).then(async r => { res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/octet-stream" }); res.end(Buffer.from(await r.arrayBuffer())); }).catch(() => { res.writeHead(502); res.end(); });
 }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 const SHOTS = [["01-today", "today"], ["02-calendar", "calendar"], ["03-chores", "chores"], ["04-lists", "lists"], ["05-dinner", "menu"], ["06-kid-view", "family", async p => { const b = await p.$('[data-act="kid-go"]'); if (b) { await b.click(); await p.waitForTimeout(800); } }]];

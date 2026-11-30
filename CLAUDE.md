@@ -5,22 +5,25 @@ The repo is a Next.js app (App Router, `src/app`). `npm run dev` runs it locally
 ## Layout
 - `content/*.html` and `content/es/*.html`: the website pages, still authored as HTML. Next.js serves each one at its
   old address (`/pricing.html`, `/es/pricing.html`) through `src/app/(en)` and `src/app/(es)`; see `src/lib/pages.js`.
-- `public/`: everything served as a file: styles, scripts, images, fonts, `sitemap.xml`, `robots.txt`, and the
-  app (`public/app`), admin (`public/admin`) and sitter (`public/sitter`) pages.
+- `public/`: everything served as a file: styles, scripts, images, fonts, `sitemap.xml`, `robots.txt`, and the app's
+  settings, icons, translations and offline cache (`public/app`).
 - `src/pages/api/*.js`: server functions at `/api/...` (same handlers as before). Shared server code in `src/lib/api/`.
   The Stripe webhook is a route handler in `src/app/api/stripe-webhook/route.js`.
-- Security headers and redirects live in `vercel.json`; rewrites (`/app/`, `/admin/`, `/sitter/`, `.well-known`) in
+- Security headers and redirects live in `vercel.json`; rewrites (`.well-known`, API) in
   `next.config.mjs`. The admin host is routed by `src/middleware.js`.
 - Three Vercel projects build this repo. **heytribe** (app.heytribe.app) holds every server key and runs the server
   functions. **heytribe-site** (www.heytribe.app, heytribe.app) and **heytribe-admin** (admin.heytribe.app) set
   `HT_API_ORIGIN=https://app.heytribe.app`, so their `/api/...` and `.well-known` calls go to the app project.
   Add new server keys to the heytribe project only.
 
-## The app (/app) is built from source
-- Edit `spa/index.html` (page shell), `spa/app.js` (all app code) and `spa/app.css` (styles).
-- Then run `npm install` (once) and `npm run build:app`. That writes `public/app/index.html`, minified files in
-  `public/app/assets/app.<hash>.js|css`, and updates the offline cache list in `public/app/sw.js`.
-- Never edit `public/app/index.html` or `public/app/assets/*` by hand: the next build overwrites them. Commit the built files.
+## The app, admin and sitter pages are React
+- `/app` is `src/tribe/` (entry `App.jsx`, page and head in `src/app/(tribe)/app/`). `core.js` holds the shared state
+  (`S` family data, `UI` screen, `G` everything else) and `render()`; screens are in `views/`, sheets in `sheets.jsx` and
+  `cards.jsx`, taps and forms in `actions.jsx` (buttons carry `data-act`/`data-go`, forms `data-form`), Supabase start-up
+  in `boot.jsx`. Styles: `src/tribe/app.css`. Keep the markup and class names: the CSS depends on them.
+- Open a sheet with `openSheet(() => <... />)` (a function, so it redraws with the state).
+- `/admin` is `src/admin/Admin.jsx` (+ `admin.css`); `/sitter` is `src/sitter/SitterSheet.jsx` (+ `sitter.css`).
+- The offline cache is `public/app/sw.js`; bump `CACHE` when its file list changes.
 
 ## Site
 - Spanish text lives in `public/i18n/es-site.json`. Spanish pages are built into `content/es/` from the English pages.

@@ -1,4 +1,4 @@
-# Runs on every push and pull request: the built app matches its source, server tests pass,
+# Runs on every push and pull request: server tests pass,
 # a real browser clicks through the site and the sample family, and the database tests pass.
 name: Checks
 on:
@@ -16,8 +16,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Built app matches source
-        run: npm run build:app && git diff --exit-code -- public/app/index.html public/app/sw.js public/app/assets
       - name: Server tests
         run: npm test
       - name: Next.js build

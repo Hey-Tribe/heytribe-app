@@ -1,13 +1,15 @@
 /* HeyTribe service worker: opens offline with the last saved app, and shows reminders. */
-const CACHE = "ht-app-5915b52c";
-const SHELL = ["/app/", "/app/assets/app.f9dc7ea8d7.js", "/app/assets/app.f3f7bb9a48.css", "/app/config.js", "/app/vendor/supabase-2.118.0.js", "/i18n/ht-i18n.js", "/app/i18n/es-app.json", "/app/manifest.webmanifest", "/app/icons/icon-192.png", "/favicon.svg", "/assets/fonts/atkinson.woff2", "/assets/fonts/atkinson-italic.woff2"];
+// Bump the version when the list below changes. Next.js gives its script and style files new names on every build,
+// so they are cached as they load (see the fetch handler) rather than listed here.
+const CACHE = "ht-app-react-1";
+const SHELL = ["/app/", "/app/telemetry.js", "/t.js", "/app/config.js", "/app/vendor/supabase-2.118.0.js", "/i18n/ht-i18n.js", "/app/i18n/es-app.json", "/app/manifest.webmanifest", "/app/icons/icon-192.png", "/favicon.svg", "/assets/fonts/atkinson.woff2", "/assets/fonts/atkinson-italic.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== location.origin) return;
   // Fonts, icons and the Supabase library rarely change: answer from the cache right away and refresh it in the background.
-  if (u.pathname.startsWith("/assets/fonts/") || u.pathname.startsWith("/app/assets/") || u.pathname.startsWith("/app/vendor/") || u.pathname.startsWith("/app/icons/")) {
+  if (u.pathname.startsWith("/assets/fonts/") || u.pathname.startsWith("/_next/static/") || u.pathname.startsWith("/app/vendor/") || u.pathname.startsWith("/app/icons/")) {
     e.respondWith(caches.open(CACHE).then(c => c.match(r).then(hit => {
       const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => hit);
       return hit || net;

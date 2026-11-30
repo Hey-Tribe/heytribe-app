@@ -4,5 +4,5 @@ export const config = { matcher: ["/", "/index.html"] };
 
 export function middleware(request) {
   const host = (request.headers.get("host") || "").toLowerCase();
-  if (host === "admin.heytribe.app") return NextResponse.rewrite(new URL("/admin/index.html", request.url));
+  if (host === "admin.heytribe.app") return NextResponse.rewrite(new URL("/admin", request.url));
 }

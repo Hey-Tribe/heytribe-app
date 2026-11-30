@@ -7,8 +7,8 @@ How HeyTribe is built, deployed, monitored and recovered. Keep this next to the 
 | Piece | Where | Notes |
 |---|---|---|
 | Marketing site (`*.html`, `styles.css`, `site.js`) | Vercel, static | Spanish text in `i18n/es-site.json` |
-| Family app (`/app`) | Vercel (Next.js), built from `spa/` into `public/app` | Offline shell in `public/app/sw.js` |
-| Admin dashboard (`admin.heytribe.app`) | Vercel, same project | `middleware.js` serves `/admin/index.html` on that host |
+| Family app (`/app`) | Vercel (Next.js), React in `src/tribe/` | Offline shell in `public/app/sw.js` |
+| Admin dashboard (`admin.heytribe.app`) | Vercel, same project | `middleware.js` serves `/admin` on that host |
 | Sitter page (`/sitter`) | Vercel, static | Read-only, token link |
 | Server functions (`api/*.js`) | Vercel functions (Node 20+) | Billing, Apple, reminders, email, AI, calendar feed, health |
 | Database, logins, files, live updates | Supabase project `ayafbypcbsfmqckuwqom` | Row level security on every table |

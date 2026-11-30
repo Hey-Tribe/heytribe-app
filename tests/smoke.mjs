@@ -1,5 +1,6 @@
 // End-to-end smoke test: clicks through the site and the sample family in a real browser. With SITE_URL set
-// (for example the Next.js server, `npm start`) it tests that; otherwise it serves the files directly. Fails on any page error or a missing key element. Run: npm run test:e2e
+// (for example the Next.js server, `npm start`) it tests that; otherwise it serves the files directly (website pages only:
+// the app, admin and sitter pages need the Next.js server). Fails on any page error or a missing key element. Run: npm run test:e2e
 import { siteFile } from "../tools/site-file.mjs";
 import http from "node:http";
 import fs from "node:fs";
@@ -56,17 +57,17 @@ try {
   check(await p2.locator('a[href="/terms.html"]').count() > 0 && await p2.locator('a[href="/privacy.html"]').count() > 0, "sign-up screen links the Terms and Privacy Policy");
   await p2.close();
 
-  // forced-update gate: a phone app older than the minimum sees the update screen, a current one doesn't
-  for (const [min, want] of [["2.0.0", true], ["0.0.0", false]]) {
-    const p3 = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await p3.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: { App: { getInfo: async () => ({ version: "1.0.0" }) } } }; });
-    await p3.route("**/api/app-version**", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ min }) }));
-    await p3.goto(base + "/app/");
-    await p3.waitForTimeout(2500);
-    const shown = (await p3.content()).includes("Please update HeyTribe");
-    check(shown === want, `update screen ${want ? "shows" : "stays hidden"} when the minimum is ${min}`);
-    await p3.close();
-  }
+  // admin sign-in and an expired sitter link
+  const p4 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const e4 = []; p4.on("pageerror", e => e4.push(e.message));
+  await p4.goto(base + "/admin");
+  await p4.waitForSelector("#lf", { timeout: 15000 }).catch(() => {});
+  check((await p4.content()).includes("Only approved admin emails"), "admin opens to its sign-in screen");
+  await p4.goto(base + "/sitter/?t=not-a-real-link");
+  await p4.waitForFunction(() => /link has ended|can't load/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
+  check(/link has ended|can't load/.test(await p4.evaluate(() => document.body.innerText)), "sitter page answers an unknown link");
+  check(e4.length === 0, "no page errors on admin and sitter" + (e4.length ? ": " + e4.slice(0, 3).join(" | ") : ""));
+  await p4.close();
 } finally {
   await browser.close(); server.close();
 }

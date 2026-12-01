@@ -257,5 +257,15 @@
       "destination": "/sitter/",
       "permanent": true
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/reminders",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/daily-metrics",
+      "schedule": "30 1 * * *"
+    }
   ]
 }

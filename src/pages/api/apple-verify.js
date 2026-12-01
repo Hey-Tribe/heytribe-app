@@ -1,3 +1,4 @@
+import { capture } from "../../lib/api/_posthog.js";
 import { watch } from "../../lib/api/_watch.js";
 import { AppleVerifyBody, parseOr400 } from "../../lib/schemas.js";
 // Premium bought in the iPhone app. After a purchase or "Restore purchases", the app posts the signed
@@ -38,6 +39,7 @@ async function handler(req, res) {
     if (out === "in_use") return res.status(409).json({ error: "This Apple subscription already pays for another family." });
     if (out !== "ok") return res.status(400).json({ error: "Couldn't find that family." });
   } catch (e) { return res.status(502).json({ error: "Couldn't save your purchase. Try Restore purchases in a minute." }); }
+  if (status === "active") await capture("subscribed", user.id, { store: "apple", platform: "ios" });
   return res.status(200).json({ ok: true, active: status === "active" });
 }
 

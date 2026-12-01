@@ -1,3 +1,4 @@
+import { capture } from "./_posthog.js";
 import { watchWeb } from "./_watch.js";
 import { StripeEvent } from "../schemas.js";
 // Stripe webhook: keeps public.subscriptions in sync with Stripe.
@@ -38,12 +39,14 @@ async function postHandler(request) {
     if (ev.type === "checkout.session.completed" && o.mode === "subscription") {
       const code = o.client_reference_id || (o.metadata && o.metadata.tribe_code);
       if (code) await sync(code, "active", o.customer, o.subscription, null);
+      await capture("subscribed", o.metadata && o.metadata.user_id, { store: "stripe" });
     } else if (/^customer\.subscription\.(created|updated|deleted)$/.test(ev.type)) {
       const code = o.metadata && o.metadata.tribe_code;
       const status = ev.type.endsWith("deleted") ? "canceled" : (STATUS[o.status] || "past_due");
       const item = o.items && o.items.data && o.items.data[0];
       const end = o.status === "trialing" ? o.trial_end : (o.current_period_end || (item && item.current_period_end));
       if (code) await sync(code, status, o.customer, o.id, end);
+      if (status === "canceled") await capture("subscription_canceled", o.metadata && o.metadata.user_id, { store: "stripe" });
     }
   } catch (e) {
     return new Response("Try again", { status: 500 }); // Stripe retries

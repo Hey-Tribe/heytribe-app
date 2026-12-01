@@ -1,7 +1,7 @@
 /* HeyTribe service worker: opens offline with the last saved app, and shows reminders. */
 // Bump the version when the list below changes. Next.js gives its script and style files new names on every build,
 // so they are cached as they load (see the fetch handler) rather than listed here.
-const CACHE = "ht-app-react-1";
+const CACHE = "ht-app-react-2";
 const SHELL = ["/app/", "/app/telemetry.js", "/t.js", "/app/config.js", "/app/vendor/supabase-2.118.0.js", "/i18n/ht-i18n.js", "/app/i18n/es-app.json", "/app/manifest.webmanifest", "/app/icons/icon-192.png", "/favicon.svg", "/assets/fonts/atkinson.woff2", "/assets/fonts/atkinson-italic.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

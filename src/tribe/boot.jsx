@@ -3,6 +3,7 @@ import { S, G, UI, EMPTY, P, render, store, toast, openSheet, closeSheet, clearH
   TERMS_VERSION, PRIVACY_VERSION, VIEWS, go } from "./core.js";
 import { loadPlan, loadBilling, loadTickets, loadLogins, loadReminders, loadAnnouncements, loadMemberships, remInit, SUP } from "./services.js";
 import { loadProviders } from "./auth.jsx";
+import { initAnalytics, trackAuth } from "../lib/analytics.js";
 import { whoSheet } from "./sheets.jsx";
 
 const COLS = ["members","events","chores","items","meals","notes","baby","routines","meds","health","contacts","school","home","docs","trips","countdowns"];
@@ -98,11 +99,12 @@ export function boot(){
   });
   setInterval(() => { if(!G.sheet && S.status==="ready" && ["today","calendar","baby","health","kid"].includes(UI.view)) render(); }, 60000);
   let deskT = 0; addEventListener("resize", () => { clearTimeout(deskT); deskT = setTimeout(() => { if(S.status === "ready" && innerWidth >= 1024 && !G.sheet) render(); }, 180); });
+  initAnalytics();
   loadBilling();
   render();
   if(!window.supabase || !CFG.supabaseUrl || !KEY){ S.status = "offline"; render(); return; }
   const sb = G.sb = window.supabase.createClient(CFG.supabaseUrl, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" } });
-  if(window.__trackAuth) window.__trackAuth(sb);
+  trackAuth(sb);
   G.db = makeDb(sb);
   const bq = /[?&]billing=(success|cancel)/.exec(location.search);
   if(bq){ try { history.replaceState(null, "", location.pathname + location.hash); } catch(e){} if(bq[1] === "success"){ setTimeout(() => toast("Welcome to Premium. Thanks for supporting HeyTribe!"), 1200); [3000, 8000, 15000].forEach(t => setTimeout(() => G.TRIBE && loadPlan(G.TRIBE), t)); } }

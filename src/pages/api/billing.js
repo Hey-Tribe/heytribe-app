@@ -63,6 +63,8 @@ async function handler(req, res) {
       client_reference_id: code,
       "metadata[tribe_code]": code,
       "subscription_data[metadata][tribe_code]": code,
+      "metadata[user_id]": user.id, // analytics only: PostHog id hey-tribe:<user id>
+      "subscription_data[metadata][user_id]": user.id,
       allow_promotion_codes: "true",
       locale: lang === "es" ? "es" : "auto"
     };

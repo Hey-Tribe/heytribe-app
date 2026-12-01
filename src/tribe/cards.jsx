@@ -23,7 +23,7 @@ function PortalBtn({ label }) {
   return <button className="btn ghost" disabled={busy} onClick={e => { e.stopPropagation(); billingGo("portal", null, setBusy); }}>{busy ? "Opening…" : label}</button>;
 }
 export function upsell(why) {
-  if (window.__track) window.__track("paywall_viewed");
+  if (window.__track) window.__track("paywall_viewed"); // set by src/lib/analytics.js
   openSheet(() => <div className="col" style={{ gap: 14 }}>
     <span className="tag" style={{ alignSelf: "flex-start" }}>Premium</span>
     <h2 className="serif" style={{ fontSize: 28, margin: 0 }}>That's a Premium extra</h2>

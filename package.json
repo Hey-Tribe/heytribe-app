@@ -11,6 +11,7 @@
     "next": "15.5.28",
     "node-html-parser": "7.1.0",
     "postal-mime": "2.7.6",
+    "posthog-js": "^1.456.3",
     "react": "19.1.10",
     "react-dom": "19.1.10",
     "web-push": "3.6.7",

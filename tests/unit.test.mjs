@@ -343,3 +343,17 @@ test("cron routes refuse requests without the CRON_SECRET bearer", async () => {
   assert.equal(r.code, 200); assert.match(called.url, /rpc\/cron_daily_metrics$/); assert.equal(called.body.p_days, 3);
   delete process.env.CRON_SECRET;
 });
+
+/* ---------- analytics (shared PostHog project) ---------- */
+test("analytics: shared event names, hey-tribe ids, and no personal details", async () => {
+  const { EVENTS, distinctId, clean, APP } = await import("../src/lib/analytics.js");
+  assert.equal(APP, "hey-tribe");
+  for (const e of ["signed_up", "signed_in", "onboarding_completed", "activated", "key_action", "paywall_viewed", "trial_started", "subscribed", "subscription_canceled", "invite_sent", "feedback_sent"]) assert.ok(EVENTS.includes(e), e);
+  assert.equal(distinctId("u1"), "hey-tribe:u1");
+  assert.deepEqual(clean({ via: "created", email: "a@b.c", name: "Ana", first_name: "Ana", n: 2, obj: { x: 1 } }), { via: "created", n: 2 });
+  const { capture } = await import("../src/lib/api/_posthog.js");
+  let sent = null;
+  await withFetch(async (url, o) => { sent = { url: String(url), body: JSON.parse(o.body) }; return new Response("{}", { status: 200 }); }, () => capture("subscribed", "u1", { store: "stripe" }));
+  assert.equal(sent.body.distinct_id, "hey-tribe:u1"); assert.equal(sent.body.properties.app, "hey-tribe");
+  assert.equal(await capture("subscribed", null), false, "no id, no event");
+});

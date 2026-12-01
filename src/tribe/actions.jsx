@@ -11,6 +11,7 @@ import { loadMemberships, setMe, manageLogin, exportData, loadTickets, reminders
 import { upsell, gate, gateAdd, gateTribes, searchSheet, custodySheet, sitterLinkSheet, calSubSheet, ticketNewSheet, reportSheet,
   ticketSheet, layoutSheet, copyText } from "./cards.jsx";
 import { oauthGo } from "./auth.jsx";
+import { track } from "../lib/analytics.js";
 import { eventSheet, eventNewSheet, choreSheet, memberSheet, moreSheet, kidPick, lunchSheet, sitterInfoSheet, openEditor, ENT } from "./sheets.jsx";
 import { htSheet, htCommit, htUnderstand, htAnswer, htReset, aiConsent } from "./ht.jsx";
 import { listNames, sectionFor } from "./views/Plan.jsx";
@@ -65,7 +66,7 @@ export async function onClick(e) {
     case "switch-tribe": UI.onboard = null; UI.view = "today"; closeSheet(); connect(b.dataset.code); break;
     case "leave-tribe": openSheet(() => <Confirm title={`Leave ${S.tribe?.name || "this tribe"}?`} body={<>Your family keeps everything. You can come back any time with the invite code <b className="sel">{TRIBE}</b>.</>} keep="Keep it" yes={<button className="btn dark grow" data-act="leave-yes">Remove</button>} />); break;
     case "leave-yes": closeSheet(); if (G.SESSION && TRIBE !== "SAMPLE") await sb.rpc("leave_tribe", { p_code: TRIBE }); forgetTribe(TRIBE); store.del("ht-tribe"); unsubAll(); G.TRIBE = null; Object.assign(S, EMPTY()); UI.onboard = null; if (G.SESSION) { S.status = "loading"; render(); afterLogin(); } else { S.status = "welcome"; render(); } break;
-    case "copy-code": copyText(`Join our family on HeyTribe! Open ${APP_URL()} and tap “Join with an invite code”. Our code is ${TRIBE}.`, "Invite copied"); break;
+    case "copy-code": track("invite_sent", { method: "copy" }); copyText(`Join our family on HeyTribe! Open ${APP_URL()} and tap “Join with an invite code”. Our code is ${TRIBE}.`, "Invite copied"); break;
     case "tribe-rename": openSheet(() => <form data-form="tribe-name" className="col" style={{ gap: 14 }}><h2 className="serif" style={title28}>Rename your tribe</h2><div className="field"><label htmlFor="tn-n">Family name</label><input id="tn-n" name="name" maxLength={40} defaultValue={S.tribe?.name || ""} required autoFocus /></div><button className="btn primary">Save</button></form>); break;
     /* hey tribe */
     case "ht": htSheet(); break;
@@ -240,7 +241,7 @@ export async function onSubmit(e) {
     const r = await sb.rpc("create_ticket", { p_subject: v.subject || "", p_body: v.body, p_category: v.category || "question", p_tribe: TRIBE && TRIBE !== "SAMPLE" ? TRIBE : null, p_context: ctx });
     setBusy("tk-go", null);
     if (r.error) { setErr("tk-err", /too many/.test(r.error.message || "") ? "You've sent a lot of requests today. We'll get to them soon." : "Couldn't send that. Check your connection and try again."); return; }
-    closeSheet(); toast("Sent! Request #" + r.data.number + ". We'll reply here."); await loadTickets(); render(); return;
+    track("feedback_sent", { category: v.category || "question" }); closeSheet(); toast("Sent! Request #" + r.data.number + ". We'll reply here."); await loadTickets(); render(); return;
   }
   if (kind === "ticket-reply") {
     if (!String(v.body || "").trim()) return;
@@ -294,6 +295,7 @@ export async function onSubmit(e) {
         const code = r.data.code;
         store.set("ht-me-" + code, r.data.member_id); rememberTribe(code, name);
         try { const src = JSON.parse(store.get("ht-src") || "null"); sb.rpc("set_signup_source", { p_code: code, p_src: (src && src.src) || "direct", p_campaign: (src && src.campaign) || null }).then(() => { }, () => { }); } catch (x) { }
+        track("activated", { via: "created" }); track("trial_started", { source: "new_family" }); track("onboarding_completed", { via: "created" });
         setBusy("tb-go", null); UI.onboard = null; UI.view = "family"; clearHash(); connect(code);
         toast("Your tribe is ready. Invite code " + code);
       } catch (x) { setBusy("tb-go", null); setErr("tb-err", "Couldn't create the tribe. Check your connection and try again."); }
@@ -308,6 +310,7 @@ export async function onSubmit(e) {
         if (r.error) throw r.error;
         if (!r.data) { setBusy("jn-go", null); setErr("jn-err", "We couldn't find a tribe with that code. Check the letters and try again."); return; }
         const mine = await loadMemberships(); UI.onboard = null; clearHash(); setBusy("jn-go", null);
+        track("activated", { via: "joined" }); track("onboarding_completed", { via: "joined", approved: !!(mine && mine.some(t => t.code === code)) });
         if (mine && mine.some(t => t.code === code)) { UI.view = "today"; UI.askWho = !store.get("ht-me-" + code); connect(code); }
         else { G.TRIBE = null; S.status = "pending"; render(); }
       } catch (x) { setBusy("jn-go", null); setErr("jn-err", "Couldn't check that code. Check your connection and try again."); }
@@ -321,7 +324,7 @@ export async function onSubmit(e) {
       const endDate = allDay && v.endDate && v.endDate > v.date ? v.endDate : null;
       const data = { title: v.title.trim(), member: v.member, date: v.date, start, end: Math.min(end, 1439), allDay, endDate, driver: v.driver || null, repeat, until: repeat && v.until ? v.until : null, place: (v.place || "").trim(), note: (v.note || "").trim() };
       if (f.dataset.id) { const old = S.events.find(x => x.id === f.dataset.id); W.set("events/" + f.dataset.id, { ...(old || {}), ...data, id: undefined }); toast("Saved"); }
-      else { W.add("events", { ...data, by }); toast("Added to the calendar"); if (window.__track) window.__track("key_action", { action: "event_added" }); }
+      else { W.add("events", { ...data, by }); toast("Added to the calendar"); track("key_action", { action: "event_added" }); }
       UI.calDay = v.date; closeSheet(); break; }
     case "chore": { const days = [...f.querySelectorAll("[data-day-toggle].on")].map(x => +x.dataset.dayToggle); if (!days.length) { toast("Pick at least one day"); return; }
       if (f.dataset.id) W.upd("chores/" + f.dataset.id, { title: v.title.trim(), member: v.member, days }); else W.add("chores", { title: v.title.trim(), member: v.member, days, done: {} });

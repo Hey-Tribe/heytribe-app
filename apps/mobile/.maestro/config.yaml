@@ -1,0 +1,9 @@
+# Maestro flows for the phone app (iPhone here, Android in android/). Run on a simulator or device with a
+# development or preview build:
+#   maestro test apps/mobile/.maestro            (iPhone)
+#   maestro test apps/mobile/.maestro/android    (Android)
+# They also run on EAS after a preview build (see .eas/workflows/e2e.yml).
+flows:
+  - "*.yaml"
+excludeFlows:
+  - config.yaml

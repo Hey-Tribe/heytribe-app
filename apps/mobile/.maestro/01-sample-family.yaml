@@ -1,0 +1,18 @@
+# Opens the read-only sample family from the sign-in screen and walks the main tabs. No account needed.
+appId: app.heytribe.ios
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Look around with a sample family"
+    timeout: 20000
+- tapOn: "Look around with a sample family"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- tapOn: "Calendar"
+- assertVisible: "Calendar"
+- tapOn: "Chores"
+- assertVisible: "Chores"
+- tapOn: "Lists"
+- assertVisible: "Lists"

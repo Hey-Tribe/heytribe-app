@@ -37,7 +37,6 @@ export default function AppLayout({ children }) {
         <script src="/t.js" defer />
         <script src="/app/vendor/supabase-2.118.0.js" defer />
         <script src="/app/config.js" defer />
-        <script src="/app/telemetry.js" defer />
       </head>
       <body suppressHydrationWarning>{children}</body>
     </html>

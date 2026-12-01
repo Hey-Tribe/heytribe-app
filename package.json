@@ -1,47 +1,30 @@
 {
   "name": "heytribe",
   "private": true,
-  "type": "module",
-  "description": "HeyTribe: the family planning app and its marketing site",
+  "packageManager": "pnpm@10.24.0",
   "engines": {
     "node": "24.x"
   },
-  "dependencies": {
-    "@sentry/nextjs": "^11.21.0",
-    "next": "15.5.28",
-    "node-html-parser": "7.1.0",
-    "postal-mime": "2.7.6",
-    "posthog-js": "^1.456.3",
-    "react": "19.1.10",
-    "react-dom": "19.1.10",
-    "web-push": "3.6.7",
-    "zod": "^3.25.76"
-  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "test": "node --test tests/unit.test.mjs",
-    "test:e2e": "node tests/smoke.mjs",
-    "check": "npm run lint && npm run typecheck && npm test",
-    "screenshots": "node tools/screenshots.mjs && python3 tools/screenshots-webp.py",
-    "og": "node tools/og-images.mjs",
-    "i18n:check": "node tools/i18n-missing.mjs",
-    "store-shots": "node tools/store-screenshots.mjs",
-    "sitemap": "node tools/sitemap.mjs",
-    "build:es": "node tools/build-es.mjs && node tools/sitemap.mjs",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p ."
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=@heytribe/web",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "turbo run lint typecheck test",
+    "test:e2e": "pnpm --filter @heytribe/web test:e2e",
+    "start": "pnpm --filter @heytribe/web start"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.7",
-    "@types/node": "^24.19.4",
-    "@types/react": "^19.3.3",
-    "esbuild": "0.24.0",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "15.5",
-    "playwright": "1.56.0",
-    "typescript": "^5.9.3",
-    "wait-on": "8.0.5"
+    "turbo": "^2.6.0",
+    "typescript": "^5",
+    "typescript-eslint": "^8.47.0",
+    "eslint": "^9"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.3.0",
+      "react-dom": "19.3.0"
+    }
   }
 }

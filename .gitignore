@@ -3,10 +3,17 @@ node_modules/
 .env*
 .DS_Store
 *.bak*
+.turbo/
+# web
+apps/web/.next/
+apps/web/next-env.d.ts
+*.tsbuildinfo
+# phone apps
 mobile/node_modules/
 mobile/ios/App/Pods/
 mobile/ios/DerivedData/
 mobile/ios/App/build/
-.next/
-next-env.d.ts
-tsconfig.tsbuildinfo
+apps/mobile/.expo/
+apps/mobile/dist/
+apps/mobile/ios/
+apps/mobile/android/

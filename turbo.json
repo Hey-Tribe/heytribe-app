@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**"], "env": ["NEXT_PUBLIC_*", "SENTRY_*", "VERCEL_*", "HT_API_ORIGIN", "SITE_URL"] },
+    "lint": {},
+    "typecheck": {},
+    "test": { "outputs": [] },
+    "dev": { "cache": false, "persistent": true }
+  }
+}

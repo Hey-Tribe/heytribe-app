@@ -125,7 +125,7 @@ function BarChart({ rows, o, id }) {
 /* ---------- overview ---------- */
 function Overview() {
   const A = useA();
-  const st = useLoad(async () => { const [s, daily, tribes, road] = await Promise.all([rpc("admin_stats"), rpc("admin_daily", { p_days: 30 }), rpc("admin_tribes", { p_q: "", p_limit: 200, p_offset: 0 }), sb.from("roadmap_items").select("*").neq("status", "shipped").not("target", "is", null).order("target").order("sort").limit(8)]); A.setStats(s); return { s, daily, tribes, road }; }, []);
+  const st = useLoad(async () => { const [s, daily, tribes, road] = await Promise.all([rpc("admin_stats"), rpc("admin_daily", { p_days: 30 }), rpc("admin_tribes", { p_q: "", p_limit: 200, p_offset: 0 }), sb.from("roadmap_items").select("*").in("lane", ["now", "next"]).order("lane", { ascending: false }).order("created_at").limit(40)]); A.setStats(s); return { s, daily, tribes, road }; }, []);
   return <Screen st={st}>{({ s, daily, tribes, road }) => {
     const mrr = s.active * PRICE;
     const soon = (tribes || []).filter(t => t.status === "trialing" && t.trial_ends_at && new Date(t.trial_ends_at) > new Date() && new Date(t.trial_ends_at) - new Date() < 3 * 864e5);
@@ -145,7 +145,7 @@ function Overview() {
       <div className="grid two">
         <div className="card"><div className="between"><h2>Sign-ups, last 30 days</h2><span className="sub tab" style={{ margin: 0 }}>{daily.reduce((a, d) => a + Number(d.signups), 0)} total</span></div><BarChart id="ch" rows={daily} o={{ key: "signups", aria: "Daily sign-ups for the last 30 days", tip: r => `${r.signups} sign-up${r.signups == 1 ? "" : "s"} · ${r.tribes} famil${r.tribes == 1 ? "y" : "ies"}`, head: ["Sign-ups", "New families"], cells: r => [r.signups, r.tribes] }} /></div>
         <div className="card"><div className="between"><h2>Launch checklist</h2><button className="btn ghost sm" data-goto="roadmap" onClick={() => A.go("roadmap")}>Roadmap</button></div>
-          <div className="list" style={{ marginTop: 6 }}>{(road.data || []).length ? road.data.map(r => <div key={r.id} className="li"><span className={"badge b-" + (r.status === "in_progress" ? "replied" : r.status === "planned" ? "new" : "none")}>{{ idea: "Idea", planned: "To do", in_progress: "Doing" }[r.status]}</span><div className="t"><b>{r.title}</b><small>{r.target || ""}</small></div></div>) : <div className="empty">All done.</div>}</div></div>
+          <div className="list" style={{ marginTop: 6 }}>{(road.data || []).length ? rmSort(road.data).slice(0, 8).map(r => <div key={r.id} className="li"><span className={"badge b-" + LANES[r.lane][2]}>{LANES[r.lane][1]}</span><div className="t"><b>{r.title}</b><small>{milestone(r.detail)}</small></div></div>) : <div className="empty">All done.</div>}</div></div>
       </div>
       <div className="grid two">
         <div className="card"><h2>Newest families</h2><div className="list" style={{ marginTop: 6 }}>{(tribes || []).length ? tribes.slice(0, 6).map(t => <div key={t.code} className="li"><div className="t"><b>{t.name}</b><small>{t.owner_email || ""} · {t.people} people · {ago(t.created_at)}</small></div><Badge s={planOf(t)} /></div>) : <div className="empty">No families yet.</div>}</div></div>
@@ -223,38 +223,57 @@ function Billing() {
 }
 
 /* ---------- roadmap ---------- */
-const COLS = [["idea", "Ideas"], ["planned", "Planned"], ["in_progress", "In progress"], ["shipped", "Shipped"]];
+// Squared Away Labs roadmap format: lane (now, next, later, done, declined), priority (critical, high, normal, low),
+// title, detail, area, target_on, blocked_reason, declined_reason, done_at. A milestone is the first line of detail
+// ("Milestone: 2 · Web launch").
+const LANES = { now: ["now", "Now", "replied"], next: ["next", "Next", "new"], later: ["later", "Later", "none"], done: ["done", "Done", "done"], declined: ["declined", "Declined", "none"] };
+const COLS = Object.values(LANES).map(([k, l]) => [k, l]);
+const PRIOS = [["critical", "Critical"], ["high", "High"], ["normal", "Normal"], ["low", "Low"]];
+const PRANK = { critical: 0, high: 1, normal: 2, low: 3 };
 const AREAS = ["app", "site", "billing", "launch", "growth", "ops"];
-const Prio = ({ p }) => <span className="prio" title={"Priority " + p}>{[1, 2, 3].map(n => <i key={n} className={n <= 4 - p ? "on" : ""}></i>)}</span>;
+const MS = /^Milestone:\s*(.+)$/m;
+const milestone = d => ((d || "").match(MS) || [])[1] || "";
+const stripMilestone = d => (d || "").replace(/^Milestone:.*(\n\n?|$)/, "");
+const rmSort = list => [...list].sort((a, b) => (a.lane === b.lane ? 0 : a.lane === "now" ? -1 : b.lane === "now" ? 1 : 0) || milestone(a.detail).localeCompare(milestone(b.detail)) || PRANK[a.priority] - PRANK[b.priority] || String(a.created_at).localeCompare(String(b.created_at)));
+const DOTS = { critical: 3, high: 3, normal: 2, low: 1 };
+const Prio = ({ p }) => <span className={"prio" + (p === "critical" ? " crit" : "")} title={"Priority: " + p}>{[1, 2, 3].map(n => <i key={n} className={n <= (DOTS[p] || 2) ? "on" : ""}></i>)}</span>;
 function Roadmap() {
   const A = useA();
   const [view, setView] = useState(() => { try { return localStorage.getItem("ht-rm-view") || "milestones"; } catch (e) { return "milestones"; } });
-  const st = useLoad(async () => { const r = await sb.from("roadmap_items").select("*").order("priority").order("sort"); if (r.error) throw r.error; return r.data; }, []);
+  const st = useLoad(async () => { const r = await sb.from("roadmap_items").select("*").order("created_at"); if (r.error) throw r.error; return r.data; }, []);
   return <Screen st={st}>{items => {
-    const owner = d => ((d || "").match(/^Owner:\s*([^.]+)\./) || [])[1] || "";
-    const RS = { idea: ["Idea", "none"], planned: ["To do", "new"], in_progress: ["Doing", "replied"], shipped: ["Done", "done"] };
-    const groups = [...new Set(items.filter(i => i.status !== "shipped").map(i => i.target || "No milestone"))].sort((a, b) => a === "No milestone" ? 1 : b === "No milestone" ? -1 : a.localeCompare(b));
+    const owner = d => ((stripMilestone(d)).match(/^Owner:\s*([^.]+)\./) || [])[1] || "";
+    const openItems = items.filter(i => i.lane !== "done" && i.lane !== "declined");
+    const groups = [...new Set(openItems.map(i => milestone(i.detail) || "No milestone"))].sort((a, b) => a === "No milestone" ? 1 : b === "No milestone" ? -1 : a.localeCompare(b));
     const open = it => A.overlay({ kind: "item", it });
-    const row = i => <button key={i.id} className="li rm-row" data-id={i.id} onClick={() => open(i)}><span className={"badge b-" + RS[i.status][1]}>{RS[i.status][0]}</span><div className="t"><b>{i.title}</b><small>{owner(i.details)}</small></div><span className="pill">{i.area}</span><Prio p={i.priority} /></button>;
-    const done = items.filter(i => i.status === "shipped");
+    const row = i => <button key={i.id} className="li rm-row" data-id={i.id} onClick={() => open(i)}><span className={"badge b-" + LANES[i.lane][2]}>{LANES[i.lane][1]}</span><div className="t"><b>{i.title}</b><small>{i.blocked_reason ? "Blocked: " + i.blocked_reason : owner(i.detail)}</small></div><span className="pill">{i.area}</span><Prio p={i.priority} /></button>;
+    const done = rmSort(items.filter(i => i.lane === "done"));
+    const declined = items.filter(i => i.lane === "declined");
     const next = view === "board" ? "milestones" : "board";
     return <>
-      <div className="head"><div><h1>Roadmap</h1><p className="sub">Work top to bottom: each milestone needs the ones above it. Click an item to edit it.</p></div><div className="row" style={{ gap: 8 }}><button className="btn ghost sm" data-view={next} onClick={() => { try { localStorage.setItem("ht-rm-view", next); } catch (e) { } setView(next); }}>{view === "board" ? "Milestones" : "Board"}</button><button className="btn" data-new="planned" onClick={() => open({ status: "planned", area: "app", priority: 2, public: false })}>+ New item</button></div></div>
-      {view === "board" ? null : <div className="rm-groups">{groups.map(g => { const list = items.filter(i => i.status !== "shipped" && (i.target || "No milestone") === g).sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.priority - b.priority);
+      <div className="head"><div><h1>Roadmap</h1><p className="sub">Work top to bottom: each milestone needs the ones above it. Click an item to edit it.</p></div><div className="row" style={{ gap: 8 }}><button className="btn ghost sm" data-view={next} onClick={() => { try { localStorage.setItem("ht-rm-view", next); } catch (e) { } setView(next); }}>{view === "board" ? "Milestones" : "Board"}</button><button className="btn" data-new="next" onClick={() => open({ lane: "next", area: "app", priority: "normal" })}>+ New item</button></div></div>
+      {view === "board" ? null : <div className="rm-groups">{groups.map(g => { const list = rmSort(openItems.filter(i => (milestone(i.detail) || "No milestone") === g));
         return <div key={g} className="card rm-group"><div className="between"><h2>{g}</h2><span className="sub">{list.length} to do</span></div><div className="list">{list.map(row)}</div></div>; })}
-        <details className="card rm-group"><summary><b>Done</b> <span className="sub">{done.length}</span></summary><div className="list">{done.map(row)}</div></details></div>}
-      <div className="board" hidden={view !== "board"}>{COLS.map(([k, l]) => { const list = items.filter(i => i.status === k); return <div key={k} className="col"><h3><span>{l}</span><span className="tab">{list.length}</span></h3>
-        {list.map(i => <button key={i.id} className="rm" data-id={i.id} onClick={() => open(i)}><b>{i.title}</b><span className="meta"><span className="pill">{i.area}</span><Prio p={i.priority} />{i.target ? <span>{i.target}</span> : null}{i.public ? <span>· public</span> : null}</span></button>)}
-        <button className="addcard" data-new={k} onClick={() => open({ status: k, area: "app", priority: 2, public: false })}>+ Add</button></div>; })}</div>
+        <details className="card rm-group"><summary><b>Done</b> <span className="sub">{done.length}</span></summary><div className="list">{done.map(row)}</div></details>
+        {declined.length ? <details className="card rm-group"><summary><b>Declined</b> <span className="sub">{declined.length}</span></summary><div className="list">{declined.map(row)}</div></details> : null}</div>}
+      <div className="board" hidden={view !== "board"}>{COLS.map(([k, l]) => { const list = rmSort(items.filter(i => i.lane === k)); return <div key={k} className="col"><h3><span>{l}</span><span className="tab">{list.length}</span></h3>
+        {list.map(i => <button key={i.id} className="rm" data-id={i.id} onClick={() => open(i)}><b>{i.title}</b><span className="meta"><span className="pill">{i.area}</span><Prio p={i.priority} />{milestone(i.detail) ? <span>{milestone(i.detail)}</span> : null}{i.target_on ? <span>· {fmtD(i.target_on + "T00:00:00")}</span> : null}</span></button>)}
+        <button className="addcard" data-new={k} onClick={() => open({ lane: k, area: "app", priority: "normal" })}>+ Add</button></div>; })}</div>
     </>;
   }}</Screen>;
 }
 function ItemModal({ it, close }) {
   const A = useA(), f = useRef(null);
+  const [lane, setLane] = useState(it.lane || "next");
   const v = id => f.current.querySelector("#" + id);
   const save = async e => {
     e.preventDefault();
-    const row = { title: v("i-t").value.trim(), details: v("i-d").value.trim() || null, status: v("i-s").value, area: v("i-a").value, priority: +v("i-p").value, target: v("i-g").value.trim() || null, public: v("i-pub").checked, updated_at: new Date().toISOString() };
+    const ms = v("i-g").value.trim(), body = v("i-d").value.trim();
+    const detail = [ms ? "Milestone: " + ms : "", body].filter(Boolean).join("\n\n") || null;
+    const row = { title: v("i-t").value.trim(), detail, lane, area: v("i-a").value, priority: v("i-p").value,
+      target_on: v("i-on").value || null, blocked_reason: v("i-b").value.trim() || null,
+      declined_reason: lane === "declined" ? (v("i-x").value.trim() || null) : null,
+      done_at: lane === "done" ? (it.done_at || new Date().toISOString()) : null, updated_at: new Date().toISOString() };
     const r = it.id ? await sb.from("roadmap_items").update(row).eq("id", it.id) : await sb.from("roadmap_items").insert(row);
     if (r.error) { A.toast(r.error.message); return; }
     close(); A.toast("Saved"); A.reload();
@@ -262,14 +281,18 @@ function ItemModal({ it, close }) {
   const del = async () => { if (!confirm("Delete this item?")) return; const r = await sb.from("roadmap_items").delete().eq("id", it.id); if (r.error) A.toast(r.error.message); else { close(); A.reload(); } };
   return <Scrim center close={close}><form className="modal" id="im" ref={f} onSubmit={save}><h1 style={{ fontSize: 26 }}>{it.id ? "Edit item" : "New item"}</h1>
     <div className="field"><label htmlFor="i-t">Title</label><input id="i-t" maxLength={140} required defaultValue={it.title || ""} autoFocus /></div>
-    <div className="field"><label htmlFor="i-d">Details</label><textarea id="i-d" rows={4} maxLength={4000} defaultValue={it.details || ""}></textarea></div>
+    <div className="field"><label htmlFor="i-d">Details</label><textarea id="i-d" rows={4} maxLength={4000} defaultValue={stripMilestone(it.detail)}></textarea></div>
     <div className="row" style={{ alignItems: "flex-start" }}>
-      <div className="field" style={{ flex: 1 }}><label htmlFor="i-s">Status</label><select id="i-s" defaultValue={it.status}>{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-      <div className="field" style={{ flex: 1 }}><label htmlFor="i-a">Area</label><select id="i-a" defaultValue={it.area}>{AREAS.map(a => <option key={a}>{a}</option>)}</select></div>
-      <div className="field" style={{ flex: 1 }}><label htmlFor="i-p">Priority</label><select id="i-p" defaultValue={String(it.priority)}>{[[1, "High"], [2, "Medium"], [3, "Low"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+      <div className="field" style={{ flex: 1 }}><label htmlFor="i-s">Lane</label><select id="i-s" value={lane} onChange={e => setLane(e.target.value)}>{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+      <div className="field" style={{ flex: 1 }}><label htmlFor="i-a">Area</label><select id="i-a" defaultValue={it.area || "app"}>{AREAS.map(a => <option key={a}>{a}</option>)}</select></div>
+      <div className="field" style={{ flex: 1 }}><label htmlFor="i-p">Priority</label><select id="i-p" defaultValue={it.priority || "normal"}>{PRIOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
     </div>
-    <div className="row"><div className="field" style={{ flex: 1 }}><label htmlFor="i-g">Target</label><input id="i-g" maxLength={40} placeholder="Now, Before launch, Q1…" defaultValue={it.target || ""} /></div>
-      <label className="row" style={{ marginTop: 22, gap: 8 }}><input type="checkbox" id="i-pub" defaultChecked={!!it.public} style={{ width: 18, height: 18, accentColor: "var(--sage)" }} />Public</label></div>
+    <div className="row" style={{ alignItems: "flex-start" }}>
+      <div className="field" style={{ flex: 2 }}><label htmlFor="i-g">Milestone</label><input id="i-g" maxLength={40} placeholder="2 · Web launch" defaultValue={milestone(it.detail)} /></div>
+      <div className="field" style={{ flex: 1 }}><label htmlFor="i-on">Target date</label><input id="i-on" type="date" defaultValue={it.target_on || ""} /></div>
+    </div>
+    <div className="field"><label htmlFor="i-b">Blocked by</label><input id="i-b" maxLength={300} placeholder="Leave empty if nothing is in the way" defaultValue={it.blocked_reason || ""} /></div>
+    {lane === "declined" ? <div className="field"><label htmlFor="i-x">Why declined</label><input id="i-x" maxLength={300} defaultValue={it.declined_reason || ""} /></div> : null}
     <div className="between" style={{ marginTop: 6 }}>{it.id ? <button type="button" className="btn danger sm" id="i-del" onClick={del}>Delete</button> : <span></span>}<div className="row"><button type="button" className="btn ghost" data-x="">Cancel</button><button className="btn">Save</button></div></div>
   </form></Scrim>;
 }

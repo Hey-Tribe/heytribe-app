@@ -1,5 +1,6 @@
 import { watch } from "../../lib/api/_watch.js";
-import { sbHeaders, sbKey } from "../../lib/api/_sb.js";
+import { AppleSigninBody } from "../../lib/schemas.js";
+import { sbHeaders, sbKey, sbUrl } from "../../lib/api/_sb.js";
 import { verifyNotification, exchangeCode, appleSigninReady, IOS_ID } from "../../lib/api/_applesignin.js";
 // Sign in with Apple, two jobs at one address:
 // 1. Apple's server-to-server notifications. Set https://www.heytribe.app/api/apple-signin in the Apple Developer
@@ -11,7 +12,7 @@ import { verifyNotification, exchangeCode, appleSigninReady, IOS_ID } from "../.
 async function rpc(name, body, auth) {
   const headers = { ...sbHeaders(), "content-type": "application/json" };
   if (auth) headers.authorization = auth;
-  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/${name}`, { method: "POST", headers, body: JSON.stringify(body) });
+  const r = await fetch(`${sbUrl()}/rest/v1/rpc/${name}`, { method: "POST", headers, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(name + " " + r.status);
   return r.status === 204 ? null : r.json();
 }
@@ -22,11 +23,12 @@ async function handler(req, res) {
   let body = req.body || {};
   if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = { payload: body }; } }
 
+  if (!AppleSigninBody.safeParse(body).success) return res.status(400).json({ error: "Send code or payload" });
   if (body.code) {
     const auth = String(req.headers.authorization || "");
     if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth)) return res.status(401).json({ error: "sign in first" });
     if (!appleSigninReady()) return res.status(200).json({ saved: false, why: "not set up" });
-    const u = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: sbKey(), authorization: auth }, signal: AbortSignal.timeout(5000) });
+    const u = await fetch(`${sbUrl()}/auth/v1/user`, { headers: { apikey: sbKey(), authorization: auth }, signal: AbortSignal.timeout(5000) });
     if (!u.ok) return res.status(401).json({ error: "sign in first" });
     let token;
     try { token = await exchangeCode(String(body.code).slice(0, 500)); } catch (e) { return res.status(400).json({ saved: false, why: "Apple didn't accept the code" }); }

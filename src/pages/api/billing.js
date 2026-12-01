@@ -1,10 +1,11 @@
 import { watch } from "../../lib/api/_watch.js";
+import { BillingBody, parseOr400 } from "../../lib/schemas.js";
 // Premium billing with Stripe.
 // GET  /api/billing                                  -> { enabled } (true once Stripe keys are set in Vercel)
 // POST /api/billing { action: "checkout"|"portal", code } with the signed-in user's token
-// Needs: STRIPE_SECRET_KEY, STRIPE_PRICE_ID (the $4.99/month price), SUPABASE_URL, SUPABASE_ANON_KEY.
+// Needs: STRIPE_SECRET_KEY, STRIPE_PRICE_ID (the $4.99/month price), NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
 // Optional: STRIPE_PRICE_ID_YEARLY (the $39.99/year price). When set, people can pick yearly: POST { ..., plan: "year" }.
-import { sbKey } from "../../lib/api/_sb.js";
+import { sbKey, sbUrl } from "../../lib/api/_sb.js";
 const SITE = process.env.SITE_URL || "https://www.heytribe.app";
 
 async function stripe(path, params) {
@@ -29,11 +30,12 @@ async function handler(req, res) {
   if (!enabled) return res.status(503).json({ error: "Premium checkout opens soon." });
 
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  const { action, code: rawCode, lang, plan } = req.body || {};
-  const code = String(rawCode || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-  if (!token || !code || code === "SAMPLE") return res.status(400).json({ error: "Sign in first." });
+  if (!token) return res.status(400).json({ error: "Sign in first." });
+  const input = parseOr400(BillingBody, req.body, res); if (!input) return;
+  const { action, code, lang, plan } = input;
+  if (code === "SAMPLE") return res.status(400).json({ error: "Sign in first." });
 
-  const SB = process.env.SUPABASE_URL, KEY = sbKey();
+  const SB = sbUrl(), KEY = sbKey();
   const auth = { apikey: KEY, authorization: "Bearer " + token };
   const ur = await fetch(SB + "/auth/v1/user", { headers: auth }).catch(() => null);
   if (!ur || !ur.ok) return res.status(401).json({ error: "Please sign in again." });

@@ -1,4 +1,5 @@
 import { watch } from "../../lib/api/_watch.js";
+import { ResendInbound } from "../../lib/schemas.js";
 // Mail sent to hello@heytribe.app arrives in Resend (MX record on heytribe.app). Resend calls this webhook
 // ("email.received"), and the message is forwarded to the support inbox with the sender as the reply address.
 // Setup: Resend › Webhooks › add https://www.heytribe.app/api/inbound-email for email.received, and put its signing
@@ -67,7 +68,7 @@ async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const body = await readBody(req);
   if (!verify(process.env.RESEND_WEBHOOK_SECRET, req.headers, body)) return res.status(401).json({ error: "bad signature" });
-  let ev; try { ev = JSON.parse(body); } catch (e) { return res.status(400).json({ error: "bad json" }); }
+  let ev; try { ev = ResendInbound.parse(JSON.parse(body)); } catch (e) { return res.status(400).json({ error: "bad json" }); }
   if (ev.type !== "email.received") return res.status(200).json({ ignored: ev.type });
   const d = ev.data || {};
   if (!forUs(d.to)) return res.status(200).json({ ignored: "other domain" });

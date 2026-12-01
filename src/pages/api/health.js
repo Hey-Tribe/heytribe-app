@@ -1,7 +1,7 @@
 import { watch } from "../../lib/api/_watch.js";
 // Health check for uptime monitoring: GET /api/health -> 200 when the database answers, 503 when it doesn't.
 // Shows which services are configured (true/false only, never values).
-import { sbHeaders } from "../../lib/api/_sb.js";
+import { sbHeaders, sbUrl } from "../../lib/api/_sb.js";
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   // Test hook for Sentry: GET /api/health?sentry-test=1 with the x-cron-secret header throws one deliberate error.
@@ -11,7 +11,7 @@ async function handler(req, res) {
   const t0 = Date.now();
   let db = false;
   try {
-    const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/tribes?select=code&code=eq.SAMPLE`, {
+    const r = await fetch(`${sbUrl()}/rest/v1/tribes?select=code&code=eq.SAMPLE`, {
       headers: { ...sbHeaders() },
       signal: AbortSignal.timeout(5000)
     });

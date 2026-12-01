@@ -1,9 +1,10 @@
 import { watchWeb } from "./_watch.js";
+import { StripeEvent } from "../schemas.js";
 // Stripe webhook: keeps public.subscriptions in sync with Stripe.
 // Point a Stripe webhook at https://www.heytribe.app/api/stripe-webhook with these events:
 //   checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted
-// Needs: STRIPE_WEBHOOK_SECRET (whsec_...), BILLING_SYNC_SECRET, SUPABASE_URL, SUPABASE_ANON_KEY.
-import { sbHeaders } from "./_sb.js";
+// Needs: STRIPE_WEBHOOK_SECRET (whsec_...), BILLING_SYNC_SECRET, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+import { sbHeaders, sbUrl } from "./_sb.js";
 import crypto from "node:crypto";
 
 function verify(raw, header, secret) {
@@ -18,7 +19,7 @@ function verify(raw, header, secret) {
 const STATUS = { active: "active", trialing: "active", past_due: "past_due", unpaid: "past_due", incomplete: "past_due", canceled: "canceled", incomplete_expired: "canceled", paused: "canceled" };
 
 async function sync(code, status, customer, subscription, periodEnd) {
-  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/billing_sync`, {
+  const r = await fetch(`${sbUrl()}/rest/v1/rpc/billing_sync`, {
     method: "POST",
     headers: { ...sbHeaders(), "content-type": "application/json" },
     body: JSON.stringify({ p_secret: process.env.BILLING_SYNC_SECRET, p_code: code, p_status: status, p_customer: customer || null, p_subscription: subscription || null, p_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null })
@@ -31,7 +32,7 @@ async function postHandler(request) {
   if (!secret || !process.env.BILLING_SYNC_SECRET) return new Response("Billing not set up", { status: 501 });
   const raw = await request.text();
   if (!verify(raw, request.headers.get("stripe-signature"), secret)) return new Response("Bad signature", { status: 400 });
-  let ev; try { ev = JSON.parse(raw); } catch (e) { return new Response("Bad JSON", { status: 400 }); }
+  let ev; try { ev = StripeEvent.parse(JSON.parse(raw)); } catch (e) { return new Response("Bad JSON", { status: 400 }); }
   const o = (ev.data && ev.data.object) || {};
   try {
     if (ev.type === "checkout.session.completed" && o.mode === "subscription") {

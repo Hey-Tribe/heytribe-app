@@ -1,7 +1,8 @@
 import { watch } from "../../lib/api/_watch.js";
+import { CalendarQuery } from "../../lib/schemas.js";
 // Family calendar feed (iCalendar) for Google, Apple and Outlook. /api/calendar?t=<private token>
 // Times are "floating" (no time zone), so each phone shows them in its own local time, like the app does.
-import { sbHeaders } from "../../lib/api/_sb.js";
+import { sbHeaders, sbUrl } from "../../lib/api/_sb.js";
 const pad = n => String(n).padStart(2, "0");
 const d8 = s => String(s || "").replace(/-/g, "");
 const addDay = (s, n) => { const [y, m, d] = s.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return x.getUTCFullYear() + pad(x.getUTCMonth() + 1) + pad(x.getUTCDate()); };
@@ -11,9 +12,10 @@ const fold = line => { const out = []; let s = line; while (s.length > 74) { out
 const RR = { weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
 
 async function handler(req, res) {
-  const t = String(req.query.t || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 80);
-  if (!t) return res.status(400).send("Missing link");
-  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/calendar_feed`, {
+  const q = CalendarQuery.safeParse(req.query || {});
+  if (!q.success) return res.status(400).send("Missing link");
+  const { t } = q.data;
+  const r = await fetch(`${sbUrl()}/rest/v1/rpc/calendar_feed`, {
     method: "POST",
     headers: { ...sbHeaders(), "content-type": "application/json" },
     body: JSON.stringify({ p_token: t })

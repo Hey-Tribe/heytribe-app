@@ -1,4 +1,5 @@
 import { watch } from "../../lib/api/_watch.js";
+import { UptimeAlertBody } from "../../lib/schemas.js";
 // Outage emails for the GitHub "Uptime" monitor, sent with the Resend key already in Vercel (no extra secret).
 // POST {"state":"down"} or {"state":"up"}. Nothing in the request is trusted:
 //  - "down" emails only if the newest GitHub issue labeled "outage" is open and under 15 minutes old,
@@ -18,7 +19,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
-  const state = (req.body || {}).state === "up" ? "up" : "down";
+  const { state } = UptimeAlertBody.parse(req.body || {});
   if (!process.env.RESEND_API_KEY) return res.status(200).json({ emailed: false, why: "email not set up" });
 
   let issue = null;

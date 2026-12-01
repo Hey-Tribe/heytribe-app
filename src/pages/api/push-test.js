@@ -1,15 +1,17 @@
 import { watch } from "../../lib/api/_watch.js";
+import { PushTestBody } from "../../lib/schemas.js";
 // Sends a test reminder to the signed-in person's device. POST { endpoint } with their login token.
-import { sbKey } from "../../lib/api/_sb.js";
+import { sbKey, sbUrl } from "../../lib/api/_sb.js";
 import webpush from "web-push";
 import { apnsReady, apnsClient } from "../../lib/api/_apns.js";
 import { fcmReady, fcmSend } from "../../lib/api/_fcm.js";
 async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  const endpoint = String((req.body || {}).endpoint || "");
-  if (!token || !endpoint) return res.status(400).json({ error: "Missing details" });
-  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth&endpoint=eq.${encodeURIComponent(endpoint)}`, { headers: { apikey: sbKey(), authorization: "Bearer " + token } }).catch(() => null);
+  const b = PushTestBody.safeParse(req.body);
+  if (!token || !b.success) return res.status(400).json({ error: "Missing details" });
+  const { endpoint } = b.data;
+  const r = await fetch(`${sbUrl()}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth&endpoint=eq.${encodeURIComponent(endpoint)}`, { headers: { apikey: sbKey(), authorization: "Bearer " + token } }).catch(() => null);
   const rows = r && r.ok ? await r.json() : [];
   if (!rows.length) return res.status(404).json({ error: "This device isn't set up for reminders." });
   const msg = { title: "Reminders are on", body: "This is how HeyTribe will nudge you about plans, meds and bills.", url: "/app/#family", tag: "test" };

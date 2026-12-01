@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { track } from "@/lib/telemetry";
 import { Linking, View } from "react-native";
 import { useSession } from "@/lib/session";
 import { usePremium } from "@/lib/premium";
@@ -12,6 +13,7 @@ import { useColors } from "@/ui/theme";
 const EXTRAS = ["Unlimited lists, routines, trips, bills, documents, contacts and people", "Plan dinners ahead and send ingredients to the grocery list", "Yearly countdowns and home upkeep reminders"];
 
 export default function Premium() {
+  useEffect(() => { track("paywall_viewed", { place: "premium" }); }, []);
   const { code } = useSession();
   const p = usePremium(), toast = useToast(), c = useColors();
   const [pick, setPick] = useState<"month" | "year">("year");

@@ -2,7 +2,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
-import { PRIVACY_VERSION, SAMPLE, TERMS_VERSION } from "./config";
+import { SAMPLE } from "./config";
+import { api, queryClient, queries, keys } from "./query";
+import { identify, track } from "./telemetry";
 
 export type Membership = { tribe_code: string; member_id: string | null; role: string; status: string; name: string };
 
@@ -35,19 +37,27 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [needsTerms, setNeedsTerms] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); identify(data.session?.user.id ?? null); });
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      setSession(s);
+      if (e === "SIGNED_OUT") identify(null);
+      if (e === "SIGNED_IN" && s) {
+        identify(s.user.id);
+        const method = (s.user.app_metadata && s.user.app_metadata.provider) || "email";
+        if (Date.now() - new Date(s.user.created_at).getTime() < 600000) track("signed_up", { method });
+        track("signed_in", { method });
+      }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
   const reloadFamilies = useCallback(async () => {
     if (!session) return; // rows are ignored while signed out (see value below)
-    const del = await supabase.rpc("my_deletion_pending");
-    if (del.data === true) { await supabase.auth.signOut(); write(KEY, null); setCode(null); setRows([]); return; }
-    const r = await supabase.from("memberships").select("tribe_code, member_id, role, status, removed_at, tribes(name)").eq("user_id", session.user.id);
-    if (r.error) return;
-    const list = (r.data || []).filter((m: any) => !m.removed_at).map((m: any) => ({
-      tribe_code: m.tribe_code, member_id: m.member_id, role: m.role, status: m.status, name: m.tribes?.name || "Your family",
+    if (await api.deletionPending().catch(() => false)) { await supabase.auth.signOut(); write(KEY, null); setCode(null); setRows([]); return; }
+    let rowsNow;
+    try { rowsNow = await queryClient.fetchQuery({ ...queries.memberships(api, session.user.id), staleTime: 0 }); } catch { return; }
+    const list = rowsNow.filter(m => !m.removed_at).map(m => ({
+      tribe_code: m.tribe_code, member_id: m.member_id, role: m.role, status: m.status, name: m.name || "Your family",
     }));
     setRows(list);
     // open the remembered family if it's still ours, else the first active one
@@ -61,12 +71,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // Terms: new accounts agreed on the sign-up screen; everyone else is asked once when the documents change.
   const checkTerms = useCallback(async () => {
     if (!session) return;
-    const now = await supabase.from("terms_acceptances").select("terms_version").eq("terms_version", TERMS_VERSION).eq("privacy_version", PRIVACY_VERSION).limit(1);
-    if (now.error || (now.data || []).length) { setNeedsTerms(false); return; }
+    let agreed = true;
+    try { agreed = await api.termsAccepted(); } catch { agreed = true; }
+    if (agreed) { setNeedsTerms(false); return; }
     const ever = await supabase.from("terms_acceptances").select("terms_version").limit(1);
     const fresh = Date.now() - new Date(session.user.created_at).getTime() < 864e5;
     if (!ever.error && !(ever.data || []).length && fresh) {
-      await supabase.from("terms_acceptances").insert({ terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION, source: "sign_up" });
+      await api.recordTerms("sign_up").catch(() => {});
       setNeedsTerms(false); return;
     }
     setNeedsTerms(true);
@@ -87,41 +98,38 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setMe: async (memberId) => {
       if (!code) return;
       write(ME(code), memberId); setPicked(p => ({ ...p, [code]: memberId }));
-      if (session && code !== SAMPLE) await supabase.rpc("set_me", { p_code: code, p_member: memberId });
+      if (session && code !== SAMPLE) await api.setMe(code, memberId);
     },
     reloadFamilies,
     createFamily: async (name, you) => {
-      const r = await supabase.rpc("create_tribe", { p_name: name, p_you: you });
-      if (r.error) throw new Error(r.error.message);
-      const c = (r.data as any)?.code as string;
+      const { code: c, memberId } = await api.createFamily({ name, you });
+      if (memberId) write(ME(c), memberId);
+      track("activated", { via: "created" }); track("trial_started", { source: "new_family" }); track("onboarding_completed", { via: "created" });
+      queryClient.invalidateQueries({ queryKey: keys.all });
       await reloadFamilies(); write(KEY, c); setCode(c);
       return c;
     },
     joinFamily: async (c) => {
-      const r = await supabase.rpc("join_tribe", { p_code: c });
-      if (r.error) throw new Error(r.error.message);
+      const found = await api.joinFamily(c);
+      if (found) { track("activated", { via: "joined" }); track("onboarding_completed", { via: "joined" }); }
+      queryClient.invalidateQueries({ queryKey: keys.all });
       await reloadFamilies();
-      return !!r.data;
+      return found;
     },
     signOut: async () => { await supabase.auth.signOut(); write(KEY, null); setCode(null); setRows([]); },
     leaveFamily: async () => {
       if (!code) return;
-      if (session && code !== SAMPLE) {
-        const r = await supabase.rpc("leave_tribe", { p_code: code });
-        if (r.error) throw new Error(r.error.message);
-      }
+      if (session && code !== SAMPLE) await api.leaveFamily(code);
       write(KEY, null); write(ME(code), null); setCode(null);
       await reloadFamilies();
     },
     // Marks the account for deletion (finished on the server), then signs out. Same as the web app.
     deleteAccount: async () => {
-      const r = await supabase.rpc("request_account_deletion");
-      if (r.error) throw new Error(r.error.message);
+      await api.requestAccountDeletion();
       await supabase.auth.signOut(); write(KEY, null); setCode(null); setRows([]);
     },
     recordTerms: async (source) => {
-      const r = await supabase.from("terms_acceptances").insert({ terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION, source });
-      if (r.error && !/duplicate/i.test(r.error.message || "")) throw new Error(r.error.message);
+      await api.recordTerms(source);
       setNeedsTerms(false);
     },
   }), [ready, session, needsTerms, rows, code, me, reloadFamilies]);

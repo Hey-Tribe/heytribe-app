@@ -1,3 +1,4 @@
+import { expoSend, isExpo } from "../../lib/api/_expo.js";
 import { watch } from "../../lib/api/_watch.js";
 import { PushTestBody } from "../../lib/schemas.js";
 // Sends a test reminder to the signed-in person's device. POST { endpoint } with their login token.
@@ -15,6 +16,10 @@ async function handler(req, res) {
   const rows = r && r.ok ? await r.json() : [];
   if (!rows.length) return res.status(404).json({ error: "This device isn't set up for reminders." });
   const msg = { title: "Reminders are on", body: "This is how HeyTribe will nudge you about plans, meds and bills.", url: "/app/#family", tag: "test" };
+  if (isExpo(rows[0].endpoint)) {
+    const r = await expoSend({ token: rows[0].endpoint.slice(5), ...msg });
+    return r.ok ? res.status(200).json({ ok: true }) : res.status(502).json({ error: "Couldn't reach this phone." });
+  }
   if (rows[0].endpoint.startsWith("fcm:")) {
     if (!fcmReady()) return res.status(501).json({ error: "Reminders aren't set up yet." });
     const r = await fcmSend({ token: rows[0].endpoint.slice(4), ...msg });

@@ -357,3 +357,39 @@ test("analytics: shared event names, hey-tribe ids, and no personal details", as
   assert.equal(sent.body.distinct_id, "hey-tribe:u1"); assert.equal(sent.body.properties.app, "hey-tribe");
   assert.equal(await capture("subscribed", null), false, "no id, no event");
 });
+
+/* ---------- phone reminders through Expo push ---------- */
+test("Expo push: sends to the token, and marks removed apps as dead", async () => {
+  const { expoSend, isExpo } = await import("../src/lib/api/_expo.js");
+  assert.equal(isExpo("expo:ExponentPushToken[abc]"), true);
+  assert.equal(isExpo("apns:abc"), false);
+  let sent = null;
+  let r = await withFetch(async (url, o) => { sent = { url: String(url), body: JSON.parse(o.body) }; return new Response(JSON.stringify({ data: [{ status: "ok", id: "1" }] }), { status: 200 }); },
+    () => expoSend({ token: "ExponentPushToken[abc]", title: "Dinner", body: "6pm", url: "/app/", tag: "k1" }));
+  assert.deepEqual(r, { ok: true, dead: false });
+  assert.match(sent.url, /exp\.host/); assert.equal(sent.body.to, "ExponentPushToken[abc]"); assert.equal(sent.body.data.tag, "k1");
+  r = await withFetch(async () => new Response(JSON.stringify({ data: [{ status: "error", details: { error: "DeviceNotRegistered" } }] }), { status: 200 }),
+    () => expoSend({ token: "ExponentPushToken[old]", title: "x", body: "y" }));
+  assert.deepEqual(r, { ok: false, dead: true });
+});
+
+/* ---------- Google Play billing ---------- */
+test("Google Play: subscription states map to our statuses, order ids are stable across renewals", async () => {
+  const { playStatus, baseOrder } = await import("../src/lib/api/_google.js");
+  const later = new Date(Date.now() + 864e5).toISOString(), past = new Date(Date.now() - 864e5).toISOString();
+  assert.equal(playStatus({ subscriptionState: "SUBSCRIPTION_STATE_ACTIVE", lineItems: [{ expiryTime: later }] }), "active");
+  assert.equal(playStatus({ subscriptionState: "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" }), "active");
+  assert.equal(playStatus({ subscriptionState: "SUBSCRIPTION_STATE_CANCELED", lineItems: [{ expiryTime: later }] }), "active", "paid until the period ends");
+  assert.equal(playStatus({ subscriptionState: "SUBSCRIPTION_STATE_CANCELED", lineItems: [{ expiryTime: past }] }), "canceled");
+  assert.equal(playStatus({ subscriptionState: "SUBSCRIPTION_STATE_ON_HOLD" }), "past_due");
+  assert.equal(playStatus({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" }), "canceled");
+  assert.equal(baseOrder("GPA.1234-5678-9012-34567..3"), "GPA.1234-5678-9012-34567");
+});
+test("Google Play routes refuse requests until set up, and notifications need the key", async () => {
+  delete process.env.GOOGLE_PLAY_SERVICE_ACCOUNT; process.env.GOOGLE_RTDN_SECRET = "r".repeat(24);
+  const { default: verify } = await import("../src/pages/api/google-verify.js");
+  let r = resMock(); await verify({ method: "POST", headers: { authorization: "Bearer x" }, body: { token: "t".repeat(30), code: "ABCD12" } }, r); assert.equal(r.code, 503);
+  const { default: notes } = await import("../src/pages/api/google-notifications.js");
+  r = resMock(); await notes({ method: "POST", query: { key: "wrong" }, headers: {}, body: {} }, r); assert.equal(r.code, 401);
+  delete process.env.GOOGLE_RTDN_SECRET;
+});

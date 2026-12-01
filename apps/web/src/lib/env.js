@@ -27,6 +27,9 @@ export const ServerEnv = z.object({
   ANTHROPIC_API_KEY: optional(z.string().startsWith("sk-ant-")),
   HT_API_ORIGIN: optional(z.string().url()),
   SITE_URL: optional(z.string().url()),
+  GOOGLE_PLAY_SERVICE_ACCOUNT: optional(z.string().includes("private_key")),
+  GOOGLE_RTDN_SECRET: optional(z.string().min(16)),
+  EXPO_ACCESS_TOKEN: optional(z.string().min(20)),
   MIN_SUPPORTED_APP_VERSION: optional(z.string().regex(/^\d{1,3}(\.\d{1,3}){0,2}$/))
 });
 

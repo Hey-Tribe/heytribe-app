@@ -10,6 +10,10 @@ import {
 import { SessionProvider, useSession } from "@/lib/session";
 import { ToastProvider } from "@/ui/kit";
 import { UpdateGate } from "@/ui/UpdateGate";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query";
+import { Sentry, sentryTest } from "@/lib/telemetry";
+import * as Linking from "expo-linking";
 import { useColors } from "@/ui/theme";
 import { SAMPLE } from "@/lib/config";
 
@@ -36,7 +40,10 @@ function Routes() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
+  // heytribe://sentry-test sends one deliberate test error (release and source map check)
+  const url = Linking.useURL();
+  useEffect(() => { if (url && url.includes("sentry-test")) sentryTest(); }, [url]);
   const [loaded] = useFonts({
     AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_500Medium,
     AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold,
@@ -44,12 +51,17 @@ export default function RootLayout() {
   if (!loaded) return null;
   return (
     <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <ToastProvider>
           <StatusBar style="auto" />
           <UpdateGate><Routes /></UpdateGate>
         </ToastProvider>
       </SessionProvider>
+      </QueryClientProvider>
     </SafeAreaProvider>
   );
 }
+
+// Sentry.wrap reports crashes in the whole tree.
+export default Sentry.wrap(RootLayout);

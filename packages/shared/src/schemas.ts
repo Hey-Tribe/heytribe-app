@@ -62,3 +62,8 @@ export const TicketInput = z.object({
 });
 export type NewFamilyInput = z.infer<typeof NewFamily>;
 export type TicketInputT = z.infer<typeof TicketInput>;
+
+// Google Play: the Android app posts the purchase token after a purchase or restore.
+export const GoogleVerifyBody = z.object({ token: z.string().min(20).max(4000), code: familyCode });
+// Google Play real-time notifications arrive as a Pub/Sub push: message.data is base64 JSON.
+export const PubSubPush = z.object({ message: z.object({ data: z.string().max(20000) }).passthrough() }).passthrough();

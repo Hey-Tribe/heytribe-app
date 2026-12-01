@@ -1,4 +1,4 @@
-// Store screenshots from the sample family, no frame: mobile/store/screenshots/{ios,android}/{en,es}/NN-name.png
+// Store screenshots from the sample family, no frame: apps/mobile/store/screenshots/{ios,android}/{en,es}/NN-name.png
 // iPhone 6.9" = 1320 x 2868 (440 x 956 at 3x). Google Play phone = 1080 x 2160 (360 x 720 at 3x, 2:1).
 // Run: npm run build && npm start, then node tools/store-screenshots.mjs
 // Spanish shots swap the sample family's own words (events, chores, lists...) using tools/sample-es.json.
@@ -34,7 +34,7 @@ for (const [store, vp] of Object.entries(SIZES)) for (const lang of ["en", "es"]
   await page.goto(`${base}/app/?lang=${lang}`); await page.waitForTimeout(1200);
   await page.click('[data-act="try-sample"]'); await page.waitForTimeout(3000);
   await page.addStyleTag({ content: ".samplebar{display:none!important}" });
-  const out = path.join(repo, "mobile/store/screenshots", store, lang); fs.mkdirSync(out, { recursive: true });
+  const out = path.join(repo, "apps/mobile/store/screenshots", store, lang); fs.mkdirSync(out, { recursive: true });
   for (const [name, view, step] of SHOTS) {
     await page.evaluate(v => { location.hash = "#" + v; }, view); await page.waitForTimeout(1300);
     if (step) await step(page);

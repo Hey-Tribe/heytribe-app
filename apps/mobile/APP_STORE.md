@@ -11,7 +11,9 @@ Builds: EAS (`@squared-away-labs/heytribe`), `eas build -p ios --profile product
   2 weeks free intro offer, all countries.
 - App Store Server Notifications (production and sandbox): https://app.heytribe.app/api/apple-notifications
 - App privacy (not published yet): Name, Email, Health, Other user content, User ID, Purchases. All for app functionality,
-  linked to the user, none used for tracking. The native app has no analytics or crash reporting.
+  linked to the user, none used for tracking. **Update before publishing (Dec 2026):** the app now sends crash reports
+  (Sentry) and product analytics (PostHog), so add Crash Data and Product Interaction (app functionality / analytics,
+  linked to the user ID, not used for tracking).
 - Version 1.0: description, promotional text, keywords, support URL (contact.html), marketing URL, copyright
   "2026 Squared Away Labs LLC", review notes, manual release, build 2, iPhone 6.3" and iPad 13" screenshots
   (made from the app with the sample family).
@@ -21,4 +23,4 @@ Builds: EAS (`@squared-away-labs/heytribe`), `eas build -p ios --profile product
 - Decide on a review login (Sign-in required is off; reviewers can use the sample family or sign up).
 - A screenshot of the Premium screen on each subscription (Review Information), taken from the TestFlight build.
 - Publish the App Privacy answers.
-- `APNS_KEY_P8` in Vercel for reminders.
+- Reminders now go through Expo push: upload the Apple push key to EAS (`eas credentials`) instead of `APNS_KEY_P8` in Vercel.

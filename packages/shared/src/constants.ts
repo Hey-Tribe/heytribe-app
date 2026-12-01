@@ -18,3 +18,5 @@ export const ANDROID_PACKAGE = "app.heytribe.android";
 export const APP_STORE_ID = "6836027831";
 export const POSTHOG_KEY = "phc_n8UZg3Q74nLoh4pjBwyuPyBnYh5peYuVQbZHn8MsrQF4";
 export const POSTHOG_HOST = "https://us.i.posthog.com";
+// Sentry project for Hey Tribe (a DSN is public by design; it only allows sending errors).
+export const SENTRY_DSN = "https://12f8ffd6dd40a341c8c6469092260634@o4512392984657920.ingest.us.sentry.io/4512393028108288";

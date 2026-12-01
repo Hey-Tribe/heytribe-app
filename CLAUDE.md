@@ -2,7 +2,8 @@
 
 A pnpm + Turborepo monorepo (the Squared Away Labs stack layout):
 - `apps/web`: the Next.js app (App Router) — website, `/app`, `/admin`, `/sitter`, API routes. All paths below are inside it.
-- `apps/mobile`: the Expo phone app (iOS and Android). `mobile/` is the old Capacitor shell, kept until the Expo app ships.
+- `apps/mobile`: the Expo phone app (iOS and Android, same bundle IDs as before). EAS profiles development, preview,
+  production; builds from GitHub › Actions › "Phone apps (EAS)". Reminders go through Expo push.
 - `packages/shared`: generated Supabase types (`src/database.types.ts`), Zod schemas, constants, analytics event names.
 - `packages/api`: `createApi(supabaseClient)` plus the TanStack Query keys and hooks both apps use.
 - `packages/ui-tokens`: colours, type and spacing; `packages/config`: shared TypeScript and lint settings.

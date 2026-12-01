@@ -4,15 +4,31 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "node": "24.11.0",
+      "pnpm": "10.24.0",
+      "env": {
+        "EXPO_PUBLIC_APP_SLUG": "hey-tribe"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "channel": "development",
+      "env": { "APP_VARIANT": "development" }
     },
     "preview": {
-      "distribution": "internal"
+      "extends": "base",
+      "distribution": "internal",
+      "channel": "preview",
+      "env": { "APP_VARIANT": "preview" }
     },
     "production": {
-      "autoIncrement": true
+      "extends": "base",
+      "autoIncrement": true,
+      "channel": "production",
+      "env": { "APP_VARIANT": "production" }
     }
   },
   "submit": {
@@ -21,6 +37,10 @@
         "appleTeamId": "4395SDMFHT",
         "bundleIdentifier": "app.heytribe.ios",
         "ascAppId": "6836027831"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
       }
     }
   }

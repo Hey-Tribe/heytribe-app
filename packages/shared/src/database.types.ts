@@ -598,6 +598,9 @@ isOneToOne: false
 "email_stops_list":
 { Args: { "p_secret": string }; Returns: (string)[]
                            },
+"google_sync":
+{ Args: { "p_code": string,"p_order": string,"p_period_end": string,"p_secret": string,"p_status": string }; Returns: string
+                           },
 "ht_ai_take":
 { Args: { "p_code": string,"p_enforce": boolean }; Returns: boolean
                            },

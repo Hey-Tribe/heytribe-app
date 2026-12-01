@@ -1,0 +1,40 @@
+# Builds the Expo phone apps (apps/mobile) on EAS. Run it from GitHub › Actions › "Phone apps (EAS)" › Run workflow.
+# Needs the repository secret EXPO_TOKEN (expo.dev › Account settings › Access tokens).
+# This only builds; sending a build to the App Store or Google Play is a separate, deliberate step (eas submit).
+name: Phone apps (EAS)
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS build profile"
+        type: choice
+        options: [preview, production, development]
+        default: preview
+      platform:
+        description: "Platform"
+        type: choice
+        options: [all, ios, android]
+        default: all
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Type check and lint
+        run: pnpm typecheck && pnpm lint
+      - name: Build on EAS
+        run: eas build --profile ${{ inputs.profile }} --platform ${{ inputs.platform }} --non-interactive --no-wait

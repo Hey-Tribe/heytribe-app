@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { track } from "@/lib/telemetry";
 import { Pressable, Share, View } from "react-native";
 import { useCol, useFamily } from "@/lib/store";
 import { useSession } from "@/lib/session";
@@ -19,7 +20,7 @@ export default function Family() {
   const [rename, setRename] = useState<string | null>(null);
   const name = fam.tribe?.name || "Your family";
 
-  const invite = () => Share.share({ message: `Join our family on HeyTribe. Open ${SITE}/app/ and use the family code ${code}.` });
+  const invite = () => { track("invite_sent", { method: "share" }); return Share.share({ message: `Join our family on HeyTribe. Open ${SITE}/app/ and use the family code ${code}.` }); };
 
   return (
     <Screen title="Family" action={<Fab label="Add person" onPress={() => setEdit({ color: MEMBER_COLORS[members.length % MEMBER_COLORS.length], order: members.length })} />}>

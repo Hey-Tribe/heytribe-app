@@ -1,3 +1,4 @@
+import { expoSend, isExpo } from "../../lib/api/_expo.js";
 import { watch } from "../../lib/api/_watch.js";
 import { cronAllowed } from "../../lib/api/_cron.js";
 // Phone reminders (web push). Vercel Cron calls this every 5 minutes with the CRON_SECRET bearer (see vercel.json).
@@ -105,7 +106,7 @@ async function handler(req, res) {
   // Sign in with Apple: revoke the Apple tokens of accounts that asked to be deleted (Apple requires it)
   if (appleSigninReady()) { try { mail.apple = await revokePending(rpc, process.env.CRON_SECRET); } catch (e) { mail.apple = { error: e.message }; } }
   const web = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY), ios = apnsReady(), android = fcmReady();
-  if (!web && !ios && !android) return res.status(200).json({ ok: true, push: "not set up", ...mail });
+  // phone app reminders go through Expo, which needs no server key, so the feed is always read
   if (web) webpush.setVapidDetails("mailto:hello@heytribe.app", process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
   const apns = ios ? apnsClient() : null;
   const feed = await rpc("reminder_feed", { p_secret: process.env.CRON_SECRET });
@@ -113,10 +114,15 @@ async function handler(req, res) {
   (feed.docs || []).forEach(d => { (byTribe[d.tribe] = byTribe[d.tribe] || []).push(d); });
   const keys = [], dead = []; let count = 0;
   await Promise.all((feed.subs || []).map(async sub => {
-    const isApple = String(sub.endpoint).startsWith("apns:"), isAndroid = String(sub.endpoint).startsWith("fcm:");
-    if (isApple ? !ios : isAndroid ? !android : !web) return;
+    const isExpoApp = isExpo(sub.endpoint), isApple = String(sub.endpoint).startsWith("apns:"), isAndroid = String(sub.endpoint).startsWith("fcm:");
+    if (isExpoApp ? false : isApple ? !ios : isAndroid ? !android : !web) return;
     const due = dueFor(sub, byTribe[sub.tribe] || [], localNow(sub.tz)).filter(x => !sent.has(x.key));
     for (const n of due) {
+      if (isExpoApp) {
+        const r = await expoSend({ token: sub.endpoint.slice(5), title: n.title, body: n.body, url: n.url, tag: n.key });
+        if (r.ok) { keys.push(n.key); count++; } else if (r.dead) { dead.push(sub.endpoint); break; }
+        continue;
+      }
       if (isAndroid) {
         const r = await fcmSend({ token: sub.endpoint.slice(4), title: n.title, body: n.body, url: n.url, tag: n.key });
         if (r.ok) { keys.push(n.key); count++; } else if (r.dead) { dead.push(sub.endpoint); break; }

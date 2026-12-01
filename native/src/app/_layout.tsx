@@ -9,6 +9,7 @@ import {
 } from "@expo-google-fonts/atkinson-hyperlegible-next";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ToastProvider } from "@/ui/kit";
+import { UpdateGate } from "@/ui/UpdateGate";
 import { useColors } from "@/ui/theme";
 import { SAMPLE } from "@/lib/config";
 
@@ -46,7 +47,7 @@ export default function RootLayout() {
       <SessionProvider>
         <ToastProvider>
           <StatusBar style="auto" />
-          <Routes />
+          <UpdateGate><Routes /></UpdateGate>
         </ToastProvider>
       </SessionProvider>
     </SafeAreaProvider>

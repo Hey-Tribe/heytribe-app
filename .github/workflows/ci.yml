@@ -15,28 +15,31 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # turbo runs each step in every workspace package (apps/web, packages/*) that has it
       - name: Lint
-        run: npm run lint
+        run: pnpm turbo run lint
       - name: Type check
-        run: npm run typecheck
-      - name: Server tests
-        run: npm test
+        run: pnpm turbo run typecheck
+      - name: Unit tests (Vitest in packages, node:test in the web app)
+        run: pnpm turbo run test
       - name: Next.js build
-        run: npm run build
+        run: pnpm turbo run build --filter=@heytribe/web
       - name: Browser smoke test (against the Next.js server)
+        working-directory: apps/web
         run: |
           npx playwright install --with-deps chromium
-          (npm start > /tmp/next.log 2>&1 &)
+          (pnpm start > /tmp/next.log 2>&1 &)
           npx wait-on -t 60000 http://localhost:3000/ || (cat /tmp/next.log; exit 1)
-          SITE_URL=http://localhost:3000 npm run test:e2e
+          SITE_URL=http://localhost:3000 pnpm test:e2e
 
   # Database: start a fresh local Supabase from supabase/migrations, run the row level security tests,
-  # and check the committed types (supabase/types.ts) match. With the SUPABASE_ACCESS_TOKEN secret it also
+  # and check the committed types (packages/shared/src/database.types.ts) match. With the SUPABASE_ACCESS_TOKEN secret it also
   # checks the types against production, which catches changes made to production but not saved as a migration.
   database:
     runs-on: ubuntu-24.04
@@ -53,9 +56,9 @@ jobs:
       - name: Row level security tests
         run: supabase test db
       - name: Generated types match the migrations
-        run: supabase gen types typescript --local --schema public > /tmp/types.ts && diff -u supabase/types.ts /tmp/types.ts
+        run: supabase gen types typescript --local --schema public > /tmp/types.ts && diff -u packages/shared/src/database.types.ts /tmp/types.ts
       - name: Generated types match production
         if: env.HAS_TOKEN == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase gen types typescript --project-id ayafbypcbsfmqckuwqom --schema public > /tmp/live.ts && diff -u supabase/types.ts /tmp/live.ts
+        run: supabase gen types typescript --project-id ayafbypcbsfmqckuwqom --schema public > /tmp/live.ts && diff -u packages/shared/src/database.types.ts /tmp/live.ts

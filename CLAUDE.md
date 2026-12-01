@@ -1,6 +1,14 @@
 # HeyTribe repo notes
 
-The repo is a Next.js app (App Router, `src/app`). `npm run dev` runs it locally; Vercel builds it with `next build`.
+A pnpm + Turborepo monorepo (the Squared Away Labs stack layout):
+- `apps/web`: the Next.js app (App Router) — website, `/app`, `/admin`, `/sitter`, API routes. All paths below are inside it.
+- `apps/mobile`: the Expo phone app (iOS and Android). `mobile/` is the old Capacitor shell, kept until the Expo app ships.
+- `packages/shared`: generated Supabase types (`src/database.types.ts`), Zod schemas, constants, analytics event names.
+- `packages/api`: `createApi(supabaseClient)` plus the TanStack Query keys and hooks both apps use.
+- `packages/ui-tokens`: colours, type and spacing; `packages/config`: shared TypeScript and lint settings.
+
+`pnpm install` once, then `pnpm dev` (web), `pnpm check` (lint, type check, unit tests everywhere), `pnpm build`.
+Vercel builds `apps/web` (Root Directory) with pnpm.
 
 ## Layout
 - `content/*.html` and `content/es/*.html`: the website pages, still authored as HTML. Next.js serves each one at its
@@ -27,14 +35,14 @@ The repo is a Next.js app (App Router, `src/app`). `npm run dev` runs it locally
 
 ## Site
 - Spanish text lives in `public/i18n/es-site.json`. Spanish pages are built into `content/es/` from the English pages.
-  After editing a page listed in `tools/build-es.mjs` or the Spanish text, run `npm run build:es` (it also rebuilds
+  After editing a page listed in `tools/build-es.mjs` or the Spanish text, run `pnpm --filter @heytribe/web build:es` (it also rebuilds
   `public/sitemap.xml`). Never edit `content/es/` by hand.
-- After adding or removing a public page, run `npm run sitemap`.
+- After adding or removing a public page, run `pnpm --filter @heytribe/web sitemap`.
 - Fonts are self-hosted in `public/assets/fonts/`.
 
 ## Checks before each commit
-- `npm test`, `npm run build`, then `npm start` and `SITE_URL=http://localhost:3000 npm run test:e2e`.
+- `pnpm check`, `pnpm build`, then `pnpm start` and `SITE_URL=http://localhost:3000 pnpm test:e2e`.
 
 ## Database
 - Schema changes are new files in `supabase/migrations/` (see `supabase/README.md`), applied to production with the
-  same SQL. Then regenerate `supabase/types.ts` and run `npx supabase@2 test db`.
+  same SQL. Then regenerate `packages/shared/src/database.types.ts` and run `npx supabase@2 test db`.

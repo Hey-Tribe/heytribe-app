@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(68);
+select plan(69);
 
 -- Two people, each with their own family; plus a third who asked to join family A and is still pending.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -54,12 +54,13 @@ select is((select count(*)::int from ticket_messages), 0, 'anon cannot read supp
 select is((select count(*)::int from deletion_requests), 0, 'anon cannot read deletion requests');
 select is((select count(*)::int from site_submissions), 0, 'anon cannot read contact form messages');
 select is((select count(*)::int from admin_emails), 0, 'anon cannot read the admin list');
-select is((select count(*)::int from roadmap_items where not public), 0, 'anon cannot read private roadmap items');
+select is((select count(*)::int from roadmap_items), 0, 'anon cannot read the roadmap');
 select throws_ok($$ insert into docs(tribe_code, col, id, data) values ('SAMPLE', 'lists', 'x', '{}') $$, '42501', null, 'anon cannot write family data');
 select throws_ok($$ insert into tribes(code, name) values ('ZZZZ', 'x') $$, '42501', null, 'anon cannot create families directly');
 select throws_ok($$ select create_tribe('x', 'y') $$, '42501', null, 'anon cannot call create_tribe');
 select throws_ok($$ select billing_sync('wrong', 'SAMPLE', 'active', null, null, null) $$, '42501', null, 'billing_sync refuses a wrong secret');
 select throws_ok($$ select reminder_feed('wrong') $$, '42501', null, 'reminder_feed refuses a wrong secret');
+select throws_ok($$ select cron_daily_metrics('wrong', 3) $$, '42501', null, 'cron_daily_metrics refuses a wrong secret');
 select throws_ok($$ select email_feed(null) $$, '42501', null, 'email_feed refuses no secret');
 select ok(sitter_sheet('not-a-token') is null, 'sitter_sheet returns nothing for a bad token');
 select ok(calendar_feed('not-a-token') is null, 'calendar_feed returns nothing for a bad token');
@@ -109,7 +110,7 @@ select is((select count(*)::int from pg_namespace n where n.nspname = 'private' 
 select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')
     and p.proname not in ('apple_event', 'apple_revoke_done', 'apple_revoke_pending', 'apple_sync', 'billing_orphans', 'billing_sync',
-                          'calendar_feed', 'can_read', 'email_done', 'email_feed', 'email_stops_list',
+                          'calendar_feed', 'can_read', 'cron_daily_metrics', 'email_done', 'email_feed', 'email_stops_list',
                           'is_admin', 'is_member', 'reminder_done', 'reminder_feed', 'sitter_sheet')),
   '{}'::text[], 'no unreviewed full-rights function is open to signed-out visitors');
 -- Every admin function a signed-in user can call must check the caller itself: is_admin(), or a role check through

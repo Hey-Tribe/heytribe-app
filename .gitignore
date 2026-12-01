@@ -9,3 +9,4 @@ mobile/ios/DerivedData/
 mobile/ios/App/build/
 .next/
 next-env.d.ts
+tsconfig.tsbuildinfo

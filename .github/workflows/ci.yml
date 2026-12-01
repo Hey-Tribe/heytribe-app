@@ -1,10 +1,14 @@
-# Runs on every push and pull request: server tests pass,
-# a real browser clicks through the site and the sample family, and the database tests pass.
+# Runs on every push and pull request: lint, type check, server tests, the Next.js build, a real browser
+# clicking through the site and the sample family, the database (row level security) tests against a local
+# Supabase, and a check that the generated database types match the migrations.
 name: Checks
 on:
   push:
-    branches: [main]
   pull_request:
+env:
+  # public values (the publishable key is meant for browsers); the server refuses to start without them
+  NEXT_PUBLIC_SUPABASE_URL: https://ayafbypcbsfmqckuwqom.supabase.co
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_MymhCm7AOF3UhF24YGO8ag_Vpq7JYZf
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -16,6 +20,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
       - name: Server tests
         run: npm test
       - name: Next.js build

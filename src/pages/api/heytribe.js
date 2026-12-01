@@ -1,15 +1,16 @@
 import { watch } from "../../lib/api/_watch.js";
+import { HeyTribeBody } from "../../lib/schemas.js";
 // Hey Tribe: turns a quick note ("Dentist for Leo Tuesday at 3, Maria drives") into app actions.
 // Needs ANTHROPIC_API_KEY. Without it the app quietly uses its built-in parser instead.
 // Only signed-in HeyTribe users can call it, and the prompt is built here, not by the browser.
 
-import { sbKey } from "../../lib/api/_sb.js";
+import { sbKey, sbUrl } from "../../lib/api/_sb.js";
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 
 async function signedInUser(req) {
   const auth = req.headers.authorization || "";
   if (!auth.startsWith("Bearer ")) return null;
-  const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+  const r = await fetch(`${sbUrl()}/auth/v1/user`, {
     headers: { apikey: sbKey(), authorization: auth }
   });
   return r.ok ? r.json() : null;
@@ -23,12 +24,14 @@ async function handler(req, res) {
   const user = await signedInUser(req).catch(() => null);
   if (!user) return res.status(401).json({ error: "Sign in first" });
 
-  const { text, ctx = {} } = req.body || {};
+  const input = HeyTribeBody.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].path[0] === "text" ? "Empty note" : "Open your family first" });
+  const { text, ctx } = input.data;
   // free families get 10 AI quick adds a month once Premium can be bought; Premium and trials are unlimited
-  const code = String(ctx.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-  if (!code || code === "SAMPLE") return res.status(400).json({ error: "Open your family first" });
+  const code = ctx.code;
+  if (code === "SAMPLE") return res.status(400).json({ error: "Open your family first" });
   const enforce = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID) || process.env.PREMIUM_LIMITS === "1";
-  const take = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/ht_ai_take`, {
+  const take = await fetch(`${sbUrl()}/rest/v1/rpc/ht_ai_take`, {
     method: "POST",
     headers: { apikey: sbKey(), authorization: req.headers.authorization, "content-type": "application/json" },
     body: JSON.stringify({ p_code: code, p_enforce: enforce })

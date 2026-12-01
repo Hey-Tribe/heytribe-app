@@ -1,8 +1,10 @@
+import { capture } from "../../lib/api/_posthog.js";
 import { watch } from "../../lib/api/_watch.js";
+import { AppleVerifyBody, parseOr400 } from "../../lib/schemas.js";
 // Premium bought in the iPhone app. After a purchase or "Restore purchases", the app posts the signed
 // transaction from StoreKit here: POST { jws, code } with the signed-in user's token.
-// Needs: BILLING_SYNC_SECRET, SUPABASE_URL, SUPABASE_ANON_KEY. Optional: APPLE_BUNDLE_ID, APPLE_PRODUCT_ID.
-import { sbKey } from "../../lib/api/_sb.js";
+// Needs: BILLING_SYNC_SECRET, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Optional: APPLE_BUNDLE_ID, APPLE_PRODUCT_ID.
+import { sbKey, sbUrl } from "../../lib/api/_sb.js";
 import { verifyJws, txStatus, appleSync, BUNDLE_ID, isPremiumProduct } from "../../lib/api/_apple.js";
 
 async function handler(req, res) {
@@ -10,15 +12,16 @@ async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   if (!process.env.BILLING_SYNC_SECRET) return res.status(503).json({ error: "Premium isn't set up yet." });
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  const { jws, code: rawCode } = req.body || {};
-  const code = String(rawCode || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-  if (!token || !code || code === "SAMPLE" || !jws) return res.status(400).json({ error: "Sign in first." });
+  if (!token) return res.status(400).json({ error: "Sign in first." });
+  const input = parseOr400(AppleVerifyBody, req.body, res); if (!input) return;
+  const { jws, code } = input;
+  if (code === "SAMPLE") return res.status(400).json({ error: "Sign in first." });
 
   let tx;
   try { tx = verifyJws(jws); } catch (e) { return res.status(400).json({ error: "We couldn't confirm that purchase with Apple." }); }
   if (tx.bundleId !== BUNDLE_ID() || !isPremiumProduct(tx.productId) || !tx.originalTransactionId) return res.status(400).json({ error: "That isn't a HeyTribe Premium purchase." });
 
-  const SB = process.env.SUPABASE_URL, KEY = sbKey();
+  const SB = sbUrl(), KEY = sbKey();
   const auth = { apikey: KEY, authorization: "Bearer " + token };
   const ur = await fetch(SB + "/auth/v1/user", { headers: auth }).catch(() => null);
   if (!ur || !ur.ok) return res.status(401).json({ error: "Please sign in again." });
@@ -36,6 +39,7 @@ async function handler(req, res) {
     if (out === "in_use") return res.status(409).json({ error: "This Apple subscription already pays for another family." });
     if (out !== "ok") return res.status(400).json({ error: "Couldn't find that family." });
   } catch (e) { return res.status(502).json({ error: "Couldn't save your purchase. Try Restore purchases in a minute." }); }
+  if (status === "active") await capture("subscribed", user.id, { store: "apple", platform: "ios" });
   return res.status(200).json({ ok: true, active: status === "active" });
 }
 

@@ -1,8 +1,10 @@
+import { capture } from "../../lib/api/_posthog.js";
 import { watch } from "../../lib/api/_watch.js";
+import { AppleNotificationBody } from "../../lib/schemas.js";
 // App Store Server Notifications V2: Apple tells us about renewals, failed payments, cancellations and refunds.
 // In App Store Connect › App Information › App Store Server Notifications, set both URLs (production and sandbox) to
 //   https://www.heytribe.app/api/apple-notifications   (Version 2)
-// Needs: BILLING_SYNC_SECRET, SUPABASE_URL, SUPABASE_ANON_KEY.
+// Needs: BILLING_SYNC_SECRET, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
 import { verifyJws, txStatus, appleSync, BUNDLE_ID, isPremiumProduct } from "../../lib/api/_apple.js";
 
 async function handler(req, res) {
@@ -10,7 +12,9 @@ async function handler(req, res) {
   if (!process.env.BILLING_SYNC_SECRET) return res.status(501).send("Billing not set up");
   let note, tx;
   try {
-    note = verifyJws((req.body || {}).signedPayload);
+    const body = AppleNotificationBody.safeParse(req.body);
+    if (!body.success) return res.status(400).send("Bad signature");
+    note = verifyJws(body.data.signedPayload);
     const d = note.data || {};
     if (d.bundleId && d.bundleId !== BUNDLE_ID()) return res.status(200).json({ ignored: "other app" });
     if (!d.signedTransactionInfo) return res.status(200).json({ ignored: note.notificationType || "no transaction" });
@@ -25,6 +29,7 @@ async function handler(req, res) {
   try {
     await appleSync({ p_code: null, p_otx: String(tx.originalTransactionId), p_status: status, p_period_end: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null });
   } catch (e) { return res.status(500).send("Try again"); } // Apple retries
+  if (status === "canceled" && tx.appAccountToken) await capture("subscription_canceled", String(tx.appAccountToken).toLowerCase(), { store: "apple", platform: "ios", reason: type });
   return res.status(200).json({ ok: true });
 }
 

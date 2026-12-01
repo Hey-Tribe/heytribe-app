@@ -309,14 +309,14 @@ isOneToOne: false
                   ]
                 },"roadmap_items": {
                   Row: {
-                    "area": string,"created_at": string,"details": string | null,"id": string,"priority": number,"public": boolean,"sort": number,"status": string,"target": string | null,"title": string,"updated_at": string
+                    "area": string,"blocked_reason": string | null,"created_at": string,"declined_reason": string | null,"detail": string | null,"done_at": string | null,"id": string,"lane": string,"priority": string,"target_on": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "area"?: string,"created_at"?: string,"details"?: string | null,"id"?: string,"priority"?: number,"public"?: boolean,"sort"?: number,"status"?: string,"target"?: string | null,"title": string,"updated_at"?: string
+                    "area"?: string,"blocked_reason"?: string | null,"created_at"?: string,"declined_reason"?: string | null,"detail"?: string | null,"done_at"?: string | null,"id"?: string,"lane"?: string,"priority"?: string,"target_on"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "area"?: string,"created_at"?: string,"details"?: string | null,"id"?: string,"priority"?: number,"public"?: boolean,"sort"?: number,"status"?: string,"target"?: string | null,"title"?: string,"updated_at"?: string
+                    "area"?: string,"blocked_reason"?: string | null,"created_at"?: string,"declined_reason"?: string | null,"detail"?: string | null,"done_at"?: string | null,"id"?: string,"lane"?: string,"priority"?: string,"target_on"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -582,6 +582,9 @@ isOneToOne: false
                            },
 "create_tribe":
 { Args: { "p_name": string,"p_you": string }; Returns: Json
+                           },
+"cron_daily_metrics":
+{ Args: { "p_days"?: number,"p_secret": string }; Returns: number
                            },
 "doc_merge":
 { Args: { "p_code": string,"p_col": string,"p_id": string,"p_patch": Json }; Returns: undefined

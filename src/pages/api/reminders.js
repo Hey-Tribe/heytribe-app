@@ -1,8 +1,9 @@
 import { watch } from "../../lib/api/_watch.js";
-// Phone reminders (web push). Called every 5 minutes by a schedule in Supabase (pg_cron) with the cron secret.
+import { cronAllowed } from "../../lib/api/_cron.js";
+// Phone reminders (web push). Vercel Cron calls this every 5 minutes with the CRON_SECRET bearer (see vercel.json).
 // Sends: plans 30 min before (all-day plans at 7:30am), medicine at dose time, bills on the due day and 3 days before (9am),
 // school forms the evening before they're due (6pm), and countdowns on the big day (8am). Each reminder is sent once.
-import { sbHeaders } from "../../lib/api/_sb.js";
+import { sbHeaders, sbUrl } from "../../lib/api/_sb.js";
 import webpush from "web-push";
 import { sendQueued } from "../../lib/api/_email.js";
 import { apnsReady, apnsClient } from "../../lib/api/_apns.js";
@@ -37,7 +38,7 @@ const fmtT = m => { let h = Math.floor(m / 60), mm = m % 60; const ap = h >= 12 
 const hm = s => { const [h, m] = String(s || "").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 
 async function rpc(name, body) {
-  const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
+  const r = await fetch(`${sbUrl()}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { ...sbHeaders(), "content-type": "application/json" },
     body: JSON.stringify(body)
@@ -96,8 +97,7 @@ async function stopOrphanBilling() {
 }
 
 async function handler(req, res) {
-  const secret = req.headers["x-cron-secret"] || req.query.key;
-  if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) return res.status(401).json({ error: "no" });
+  if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
   let mail = {};
   try { mail = await sendQueued(rpc, process.env.CRON_SECRET); } catch (e) { mail = { error: e.message }; }
   // stop Stripe billing for families that were deleted while Premium was still running

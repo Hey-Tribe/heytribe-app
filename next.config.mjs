@@ -3,10 +3,11 @@
 // Three Vercel projects build this repo: app (app.heytribe.app) holds every server key and runs the server functions;
 // site (www.heytribe.app) and admin (admin.heytribe.app) set HT_API_ORIGIN=https://app.heytribe.app and pass their
 // /api/... calls to it, so keys live in one project and every public address stays the same.
+import { withSentryConfig } from "@sentry/nextjs/config";
 const API = (process.env.HT_API_ORIGIN || "").replace(/\/+$/, "");
 
 /** @type {import('next').NextConfig} */
-export default {
+const config = {
   // page addresses end in .html and the Spanish home is /es/, so don't add or strip trailing slashes
   skipTrailingSlashRedirect: true,
   poweredByHeader: false,
@@ -25,3 +26,16 @@ export default {
     };
   }
 };
+
+// Sentry: one release per deploy (the commit), source maps uploaded during the Vercel build and then removed
+// from the public files. Upload needs SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT; without them the build
+// still works and only the upload is skipped.
+export default withSentryConfig(config, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  release: { name: process.env.VERCEL_GIT_COMMIT_SHA || undefined },
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
+  silent: !process.env.CI,
+  telemetry: false
+});

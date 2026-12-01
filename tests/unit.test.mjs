@@ -7,8 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 
-process.env.SUPABASE_URL = "https://db.test";
-process.env.SUPABASE_ANON_KEY = "anon";
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://db.test";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
 
 // a fake response object like Vercel's
 const resMock = () => { const r = { code: 0, body: null, headers: {} }; r.status = c => { r.code = c; return r; }; r.json = b => { r.body = b; return r; }; r.send = b => { r.body = b; return r; }; r.setHeader = (k, v) => { r.headers[k.toLowerCase()] = v; }; return r; };
@@ -124,7 +124,7 @@ test("Apple purchase check rejects bad input before touching the database", asyn
 test("Stripe webhook refuses unsigned events", async () => {
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"; process.env.BILLING_SYNC_SECRET = "s";
   const { POST } = await import("../src/lib/api/stripe-webhook.js");
-  const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { mode: "subscription", client_reference_id: "ABC123" } } });
+  const body = JSON.stringify({ id: "evt_test", type: "checkout.session.completed", data: { object: { mode: "subscription", client_reference_id: "ABC123" } } });
   let r = await POST(new Request("https://x/api/stripe-webhook", { method: "POST", body, headers: { "stripe-signature": "t=1,v1=bad" } }));
   assert.equal(r.status, 400);
   const t = Math.floor(Date.now() / 1000), sig = crypto.createHmac("sha256", "whsec_test").update(`${t}.${body}`).digest("hex");
@@ -313,4 +313,47 @@ test("inbound email: Resend webhook signatures are checked, and only heytribe.ap
   assert.equal(f.replyTo, "pat@example.com");
   assert.match(f.html, /Pat &lt;pat@example.com&gt;/);
   assert.equal(buildForward({ subject: "Fwd: x" }, { text: "" }).subject, "Fwd: x");
+});
+
+/* ---------- server settings (Zod, checked at start-up) ---------- */
+test("server settings: Supabase address and publishable key are required, other values are checked when set", async () => {
+  const { checkEnv } = await import("../src/lib/env.js");
+  const base = { NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc" };
+  assert.equal(checkEnv(base).ok, true);
+  assert.deepEqual(checkEnv({ ...base, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "eyJhbGciOi" }).required, false, "the old anon key is refused");
+  const bad = checkEnv({ ...base, STRIPE_PRICE_ID: "oops", CRON_SECRET: "short" });
+  assert.equal(bad.ok, false); assert.equal(bad.required, true);
+  assert.match(bad.problems, /STRIPE_PRICE_ID/); assert.match(bad.problems, /CRON_SECRET/);
+  assert.ok(!bad.problems.includes("oops"), "values are never printed");
+});
+
+/* ---------- scheduled jobs (Vercel Cron) ---------- */
+test("cron routes refuse requests without the CRON_SECRET bearer", async () => {
+  process.env.CRON_SECRET = "c".repeat(32);
+  const { cronAllowed } = await import("../src/lib/api/_cron.js");
+  assert.equal(cronAllowed({ headers: {} }), false);
+  assert.equal(cronAllowed({ headers: { authorization: "Bearer wrong" } }), false);
+  assert.equal(cronAllowed({ headers: { authorization: "Bearer " + "c".repeat(32) } }), true);
+  const { default: daily } = await import("../src/pages/api/cron/daily-metrics.js");
+  let r = resMock(); await daily({ method: "GET", headers: {} }, r); assert.equal(r.code, 401);
+  let called = null;
+  await withFetch(async (url, o) => { called = { url: String(url), body: JSON.parse(o.body) }; return new Response("3", { status: 200 }); }, async () => {
+    r = resMock(); await daily({ method: "GET", headers: { authorization: "Bearer " + "c".repeat(32) } }, r);
+  });
+  assert.equal(r.code, 200); assert.match(called.url, /rpc\/cron_daily_metrics$/); assert.equal(called.body.p_days, 3);
+  delete process.env.CRON_SECRET;
+});
+
+/* ---------- analytics (shared PostHog project) ---------- */
+test("analytics: shared event names, hey-tribe ids, and no personal details", async () => {
+  const { EVENTS, distinctId, clean, APP } = await import("../src/lib/analytics.js");
+  assert.equal(APP, "hey-tribe");
+  for (const e of ["signed_up", "signed_in", "onboarding_completed", "activated", "key_action", "paywall_viewed", "trial_started", "subscribed", "subscription_canceled", "invite_sent", "feedback_sent"]) assert.ok(EVENTS.includes(e), e);
+  assert.equal(distinctId("u1"), "hey-tribe:u1");
+  assert.deepEqual(clean({ via: "created", email: "a@b.c", name: "Ana", first_name: "Ana", n: 2, obj: { x: 1 } }), { via: "created", n: 2 });
+  const { capture } = await import("../src/lib/api/_posthog.js");
+  let sent = null;
+  await withFetch(async (url, o) => { sent = { url: String(url), body: JSON.parse(o.body) }; return new Response("{}", { status: 200 }); }, () => capture("subscribed", "u1", { store: "stripe" }));
+  assert.equal(sent.body.distinct_id, "hey-tribe:u1"); assert.equal(sent.body.properties.app, "hey-tribe");
+  assert.equal(await capture("subscribed", null), false, "no id, no event");
 });

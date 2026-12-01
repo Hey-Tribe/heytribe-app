@@ -38,6 +38,44 @@ jobs:
           npx wait-on -t 60000 http://localhost:3000/ || (cat /tmp/next.log; exit 1)
           SITE_URL=http://localhost:3000 pnpm test:e2e
 
+  # Browser journeys (Playwright): sign up, start a family, subscribe. Runs the web app against a fresh local
+  # Supabase (sign-ups need no email confirmation there), so no real accounts are created. The subscribe journey
+  # needs Stripe test keys and is skipped without them.
+  journeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start a local Supabase (database, sign-in, realtime)
+        run: supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor
+      - name: Build the web app against it
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY)=')"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" pnpm turbo run build --filter=@heytribe/web
+      - name: Journeys
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium
+          (pnpm start > /tmp/next.log 2>&1 &)
+          npx wait-on -t 60000 http://localhost:3000/ || (cat /tmp/next.log; exit 1)
+          SITE_URL=http://localhost:3000 pnpm test:journeys
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+
   # Database: start a fresh local Supabase from supabase/migrations, run the row level security tests,
   # and check the committed types (packages/shared/src/database.types.ts) match. With the SUPABASE_ACCESS_TOKEN secret it also
   # checks the types against production, which catches changes made to production but not saved as a migration.

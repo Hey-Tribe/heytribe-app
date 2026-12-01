@@ -17,3 +17,5 @@ apps/mobile/.expo/
 apps/mobile/dist/
 apps/mobile/ios/
 apps/mobile/android/
+apps/web/test-results/
+apps/web/playwright-report/

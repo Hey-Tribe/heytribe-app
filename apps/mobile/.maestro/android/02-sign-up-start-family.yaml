@@ -1,0 +1,29 @@
+# Makes a new account and starts a family. Use with a preview build pointed at staging, never production.
+appId: app.heytribe.android
+env:
+  EMAIL: journey+${MAESTRO_RUN_ID}@example.com
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Create account"
+    timeout: 20000
+- tapOn: "Create account"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: "journey-Passw0rd!"
+- tapOn:
+    text: "Create account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Start a family"
+    timeout: 20000
+- tapOn: "Family name"
+- inputText: "The Journey family"
+- tapOn: "Your first name"
+- inputText: "Alex"
+- tapOn: "Start our family"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000

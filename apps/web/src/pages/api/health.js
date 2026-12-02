@@ -2,10 +2,11 @@ import { watch } from "../../lib/api/_watch.js";
 // Health check for uptime monitoring: GET /api/health -> 200 when the database answers, 503 when it doesn't.
 // Shows which services are configured (true/false only, never values).
 import { sbHeaders, sbUrl } from "../../lib/api/_sb.js";
+import { cronAllowed } from "../../lib/api/_cron.js";
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
-  // Test hook for Sentry: GET /api/health?sentry-test=1 with the x-cron-secret header throws one deliberate error.
-  if (req.query && req.query["sentry-test"] === "1" && process.env.CRON_SECRET && req.headers && req.headers["x-cron-secret"] === process.env.CRON_SECRET) {
+  // Test hook for Sentry: GET /api/health?sentry-test=1 with the CRON_SECRET bearer throws one deliberate error.
+  if (req.query && req.query["sentry-test"] === "1" && cronAllowed(req)) {
     throw new Error("HeyTribe server Sentry test error (deliberate)");
   }
   const t0 = Date.now();

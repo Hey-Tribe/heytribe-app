@@ -333,6 +333,7 @@ test("cron routes refuse requests without the CRON_SECRET bearer", async () => {
   const { cronAllowed } = await import("../src/lib/api/_cron.js");
   assert.equal(cronAllowed({ headers: {} }), false);
   assert.equal(cronAllowed({ headers: { authorization: "Bearer wrong" } }), false);
+  assert.equal(cronAllowed({ headers: { "x-cron-secret": "c".repeat(32) } }), false, "the old Supabase header is no longer accepted");
   assert.equal(cronAllowed({ headers: { authorization: "Bearer " + "c".repeat(32) } }), true);
   const { default: daily } = await import("../src/pages/api/cron/daily-metrics.js");
   let r = resMock(); await daily({ method: "GET", headers: {} }, r); assert.equal(r.code, 401);

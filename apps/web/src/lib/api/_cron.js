@@ -6,11 +6,10 @@ export function cronAllowed(req) {
   const want = process.env.CRON_SECRET;
   if (!want) return false;
   const h = String((req.headers && req.headers.authorization) || "");
-  // TRANSITION: the old Supabase pg_cron job sends x-cron-secret; drop this once it is unscheduled.
-  const got = h.startsWith("Bearer ") ? h.slice(7) : String((req.headers && req.headers["x-cron-secret"]) || "");
-  const a = Buffer.from(got), b = Buffer.from(want);
+  if (!h.startsWith("Bearer ")) return false;
+  const a = Buffer.from(h.slice(7)), b = Buffer.from(want);
   const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
-  // one line per scheduled run, so the Vercel logs show which scheduler called (no secrets logged)
-  if (ok) console.log(`[cron] ${String((req && req.url) || "").split("?")[0]} via ${h.startsWith("Bearer ") ? "vercel-cron" : "supabase-pg_cron"}`);
+  // one line per scheduled run in the Vercel logs (no secrets logged)
+  if (ok) console.log(`[cron] ${String((req && req.url) || "").split("?")[0]}`);
   return ok;
 }

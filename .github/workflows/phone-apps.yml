@@ -1,6 +1,6 @@
 # Builds the Expo phone apps (apps/mobile) on EAS. Run it from GitHub › Actions › "Phone apps (EAS)" › Run workflow.
 # Needs the repository secret EXPO_TOKEN (expo.dev › Account settings › Access tokens).
-# This only builds; sending a build to the App Store or Google Play is a separate, deliberate step (eas submit).
+# This only builds; sending a build to testers is a separate step: Actions › "Phone apps: send to testers".
 name: Phone apps (EAS)
 on:
   workflow_dispatch:

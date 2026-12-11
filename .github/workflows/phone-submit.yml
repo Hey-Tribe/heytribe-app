@@ -1,0 +1,44 @@
+# Sends a finished EAS build to TestFlight (iOS) or Google Play internal testing (Android).
+# Run it from GitHub › Actions › "Phone apps: send to testers" › Run workflow. Leave "build" empty for the latest build.
+# Uses the repository secret EXPO_TOKEN; the App Store Connect API key is stored with the app's credentials on expo.dev.
+name: "Phone apps: send to testers"
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform"
+        type: choice
+        options: [ios, android]
+        default: ios
+      build:
+        description: "EAS build ID (empty = the latest production build)"
+        type: string
+        required: false
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Send to testers
+        env:
+          BUILD_ID: ${{ inputs.build }}
+        run: |
+          if [ -n "$BUILD_ID" ]; then
+            eas submit --platform ${{ inputs.platform }} --profile production --id "$BUILD_ID" --non-interactive --wait
+          else
+            eas submit --platform ${{ inputs.platform }} --profile production --latest --non-interactive --wait
+          fi

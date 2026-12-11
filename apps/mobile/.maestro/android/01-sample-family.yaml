@@ -1,4 +1,4 @@
-# Opens the read-only sample family from the sign-in screen and walks the main tabs. No account needed.
+# Opens the read-only sample family from the sign-in screen and walks the bottom bar (Today, Plan, Kids, Home). No account needed.
 appId: app.heytribe.android
 ---
 - launchApp:
@@ -10,9 +10,11 @@ appId: app.heytribe.android
 - extendedWaitUntil:
     visible: "Today"
     timeout: 20000
-- tapOn: "Calendar"
+- tapOn: "Plan"
 - assertVisible: "Calendar"
-- tapOn: "Chores"
-- assertVisible: "Chores"
 - tapOn: "Lists"
-- assertVisible: "Lists"
+- assertVisible: "The list"
+- tapOn: "Kids"
+- assertVisible: "Chore chart"
+- tapOn: "Home"
+- assertVisible: "Home & bills"

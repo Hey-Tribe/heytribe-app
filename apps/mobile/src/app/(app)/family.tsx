@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { track } from "@/lib/telemetry";
-import { Pressable, Share, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useCol, useFamily } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import { SAMPLE, SITE } from "@/lib/config";
 import { sortMembers } from "@/lib/family";
 import type { Member } from "@/lib/types";
-import { Avatar, Button, Card, Choice, Confirm, Empty, Fab, Field, H2, Row, Rows, Sheet, T, useToast } from "@/ui/kit";
+import { Button, Choice, Confirm, Field, Sheet, T, useToast } from "@/ui/kit";
+import * as Clipboard from "expo-clipboard";
+import { Face } from "@/ui/art";
+import { Eyebrow, GhostBtn, IconBtn, Paper, PRows, SecHead, Tag } from "@/ui/web";
 import { router } from "expo-router";
 import { Screen } from "@/ui/Screen";
 import { useSave } from "@/ui/useSave";
@@ -20,25 +23,50 @@ export default function Family() {
   const [rename, setRename] = useState<string | null>(null);
   const name = fam.tribe?.name || "Your family";
 
-  const invite = () => { track("invite_sent", { method: "share" }); return Share.share({ message: `Join our family on HeyTribe. Open ${SITE}/app/ and use the family code ${code}.` }); };
+
+  const kids = members.filter(m => m.style === "kid");
+  const copyInvite = async () => { track("invite_sent", { method: "copy" }); await Clipboard.setStringAsync(`Join our family on HeyTribe. Open ${SITE}/app/ and use the invite code ${code}.`); toast({ text: "Invite copied" }); };
 
   return (
-    <Screen title="Family" action={<Fab label="Add person" onPress={() => setEdit({ color: MEMBER_COLORS[members.length % MEMBER_COLORS.length], order: members.length })} />}>
-      <Card style={{ gap: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ flex: 1 }}><T size={18} weight="semibold">{name}</T>{code !== SAMPLE ? <T size={13} muted>Family code {code}</T> : null}</View>
-          {code !== SAMPLE ? <Button label="Rename" kind="quiet" onPress={() => setRename(name)} /> : null}
+    <Screen title="Your tribe" backLabel="Today">
+      <Paper style={{ padding: 20, gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <T size={26} weight="bold" style={{ flex: 1 }}>{name}</T>
+          {code !== SAMPLE ? <T size={12.5} weight="semibold" color={c.sageInk} onPress={() => setRename(name)}>Rename</T> : null}
         </View>
-        {code !== SAMPLE ? <Button label="Invite someone" kind="secondary" onPress={invite} accessibilityHint="Shares the family code" /> : null}
-      </Card>
-      {members.length === 0 ? <Empty title="No one here yet" body="Add each person in your family, kids and babies too. Then you can give them plans, chores and rewards." />
-        : <View><H2 right={`${members.length} people`}>People</H2>
-          <Rows>{members.map(m => <Row key={m.id} title={m.id === me ? `${m.name} (you)` : m.name} sub={m.style === "baby" ? "Baby" : m.style === "kid" ? "Kid" : undefined}
-            left={<Avatar name={m.name} color={m.color} />} onPress={() => setEdit(m)} />)}</Rows></View>}
-      {members.some(m => m.style === "kid") ? <View><H2>Kid view</H2>
-        <Rows>{members.filter(m => m.style === "kid").map(m => <Row key={m.id} title={`Open ${m.name}'s view`} sub="Big, simple screen with their routines and chores"
-          left={<Avatar name={m.name} color={m.color} />} onPress={() => router.push({ pathname: "/kid/[id]", params: { id: m.id } })} />)}</Rows></View> : null}
-      {members.length && !me ? <Card style={{ gap: 8 }}><T weight="semibold">Which one is you?</T><T size={14} muted>Tap a person, then “This is me”, so chores and reminders know who you are.</T></Card> : null}
+        <Eyebrow>Invite code</Eyebrow>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <T size={40} weight="bold" style={{ letterSpacing: 1, lineHeight: 46 }}>{code}</T>
+          <GhostBtn icon="copy" label="Copy invite" onPress={copyInvite} />
+        </View>
+        <T size={14} muted style={{ lineHeight: 20 }}>Anyone with this code can join and see your tribe, so share it only with family, grandparents or your sitter. They open HeyTribe, tap <T size={14} weight="bold">Join with an invite code</T> and type it in.</T>
+      </Paper>
+
+      <SecHead label="People" action="Add someone" onAction={() => setEdit({ color: MEMBER_COLORS[members.length % MEMBER_COLORS.length], order: members.length })} />
+      <PRows>{members.length ? members.map(m => (
+        <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 }}>
+          <Face m={m} size={40} />
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}><T weight="medium">{m.name}</T>{m.style === "kid" || m.style === "baby" ? <Tag tone="muted">{m.style}</Tag> : null}</View>
+          {m.id === me ? <T size={15} weight="semibold" color={c.sageInk}>That&apos;s you</T>
+            : <Pressable onPress={() => setMe(m.id).catch(() => toast({ text: "That didn't save. Try again." }))} accessibilityRole="button"
+              style={{ borderWidth: 1.5, borderColor: c.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, backgroundColor: c.surface }}><T size={14} weight="medium">That&apos;s me</T></Pressable>}
+          <IconBtn icon="fwd" label={"Edit " + m.name} size={36} onPress={() => setEdit(m)} />
+        </View>
+      )) : <T size={14} muted style={{ paddingVertical: 14 }}>Add each person in your family, kids and babies too.</T>}</PRows>
+
+      {kids.length ? <>
+        <SecHead label="Kid view" />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{kids.map(k => (
+          <Pressable key={k.id} onPress={() => router.push({ pathname: "/kid/[id]", params: { id: k.id } })} accessibilityRole="button"
+            style={{ flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1.5, borderColor: c.line, borderRadius: 999, paddingVertical: 3, paddingLeft: 3, paddingRight: 13, backgroundColor: c.surface }}>
+            <Face m={k} size={28} /><T size={14} weight="medium">Open {k.name}&apos;s view</T>
+          </Pressable>
+        ))}</View>
+        <T size={12.5} muted style={{ marginTop: 8 }}>A big, simple screen with their routines and chores. Hand them the phone or leave it on a tablet.</T>
+      </> : null}
+
+      <SecHead label="Account, Premium and help" />
+      <GhostBtn icon="gear" label="Settings" onPress={() => router.push("/settings")} />
 
       <MemberSheet value={edit} isMe={!!edit?.id && edit.id === me} onClose={() => setEdit(null)} c={c}
         onSave={v => { const { id, ...d } = v; save(fam.set("members", id || null, { ...(id ? fam.get("members", id) : {}), ...d })); setEdit(null); }}

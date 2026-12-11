@@ -1,57 +1,61 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useCol, useFamily } from "@/lib/store";
-import { dayDiff, dayLabel, todayKey, ymd } from "@/lib/dates";
-import { memberName, monday, weekDays } from "@/lib/family";
-import type { Member, School as SchoolRec } from "@/lib/types";
-import { Button, Card, Check, Empty, Fab, Fade, Field, H2, Pills, Row, Rows, Sheet, T } from "@/ui/kit";
+import { dayDiff, DOW, dowIdx, todayKey, ymd } from "@/lib/dates";
+import { fmtDayW, rel } from "@/lib/today";
+import { memberName, monday, sortMembers } from "@/lib/family";
+import type { Contact, Member, School as SchoolRec } from "@/lib/types";
+import { Button, Field, Sheet, T } from "@/ui/kit";
+import { Box, Eyebrow, PersonChips, PhoneCopy, PRow, PRows, SecHead, Tag } from "@/ui/web";
 import { Screen } from "@/ui/Screen";
 import { EntSheet, type EntEdit } from "@/ui/EntSheet";
 import { useSave } from "@/ui/useSave";
 import { useColors } from "@/ui/theme";
 
-type Tab = "forms" | "lunch";
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export default function School() {
   const fam = useFamily(), save = useSave(), c = useColors();
-  const members = useCol<Member>("members");
+  const members = sortMembers(useCol<Member>("members"));
   const all = useCol<SchoolRec>("school");
-  const [tab, setTab] = useState<Tab>("forms");
+  const contacts = useCol<Contact>("contacts");
+  const pool = members.some(m => m.style === "kid") ? members.filter(m => m.style === "kid") : members;
+  const [pick, setPick] = useState<string | null>(null);
+  const who = pool.find(m => m.id === pick) || pool[0];
   const [edit, setEdit] = useState<EntEdit>(null);
   const [lunchOpen, setLunchOpen] = useState(false);
   const [lunch, setLunch] = useState<Record<string, string>>({});
-  const k = todayKey(), wk = ymd(monday());
-  const slips = all.filter(x => x.kind === "slip" && x.title).sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.due || "9").localeCompare(String(b.due || "9")));
+  const k = todayKey(), wk = ymd(monday()), tIdx = dowIdx(new Date());
+  const slips = all.filter(x => x.kind === "slip" && x.title && (x.member === who?.id || x.member === "all"))
+    .sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.due || "9").localeCompare(String(b.due || "9")));
   const week = all.find(x => x.id === "lunch-" + wk)?.days || {};
-  const days = weekDays().slice(0, 5);
+  const cons = contacts.filter(x => x.name && x.role === "school" && (!x.member || x.member === "all" || x.member === who?.id));
 
   return (
-    <Screen title="School"
-      pills={<Pills<Tab> items={[{ key: "forms", label: "Forms" }, { key: "lunch", label: "Lunch" }]} value={tab} onChange={setTab} />}
-      action={tab === "forms" ? <Fab label="Add form" onPress={() => setEdit({ kind: "slip" })} /> : undefined}>
-      <Fade k={tab}>
-        {tab === "forms" && (slips.length === 0 ? <Empty title="No forms to sign" body="Permission slips, picture day, book orders. Add them so nothing is missed on the due date." /> :
-          <Rows>{slips.map(x => {
-            const n = x.due ? dayDiff(k, x.due) : null;
-            return <Row key={x.id} title={x.title!} strike={!!x.done} onPress={() => setEdit({ kind: "slip", rec: x })}
-              sub={[memberName(members, x.member), x.done ? "Signed and returned" : x.due ? (n! < 0 ? `Was due ${dayLabel(x.due)}` : n === 0 ? "Due today" : `Due ${dayLabel(x.due)}`) : ""].filter(Boolean).join(" · ")}
-              left={<Check on={!!x.done} label={(x.done ? "Mark not returned: " : "Mark signed and returned: ") + x.title} onPress={() => save(fam.merge("school", x.id, { done: !x.done }))} />}
-              right={!x.done && n !== null && n < 0 ? <T size={13} weight="semibold" color={c.danger}>Late</T> : null} />;
-          })}</Rows>)}
-
-        {tab === "lunch" && <>
-          <View><H2 right={<T size={13} weight="medium" color={c.sageInk} onPress={() => { setLunch(Object.fromEntries(Object.entries(week).map(([i, v]) => [i, String(v)]))); setLunchOpen(true); }}>Edit</T>}>Lunch this week</H2>
-            <Card style={{ gap: 12 }}>{days.map((d, i) => (
-              <View key={d} style={{ flexDirection: "row", gap: 12 }}>
-                <T weight={d === k ? "bold" : "medium"} color={d === k ? c.sageInk : undefined} style={{ width: 96 }}>{DAYS[i]}</T>
-                <T muted={!week[i]} style={{ flex: 1 }}>{week[i] || "Not set"}</T>
-              </View>
-            ))}</Card>
-          </View>
-          <T size={13} muted center>Copy it from the school menu once a week. Everyone sees what&apos;s for lunch.</T>
-        </>}
-      </Fade>
+    <Screen title="School">
+      <PersonChips list={pool} sel={who?.id} onPick={setPick} style={{ marginTop: 0 }} />
+      <SecHead label="Forms and slips" action="Add a form" onAction={() => setEdit({ kind: "slip", preset: { member: who?.id } })} />
+      <PRows>{slips.length ? slips.map(x => {
+        const n = x.due ? dayDiff(k, x.due) : null;
+        return <PRow key={x.id} title={x.title!} strike={!!x.done} onPress={() => setEdit({ kind: "slip", rec: x })}
+          sub={x.done ? "Signed and returned" : x.due ? "Due " + fmtDayW(x.due) : undefined}
+          left={<Pressable onPress={() => save(fam.merge("school", x.id, { done: !x.done }))} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: !!x.done }} accessibilityLabel="Signed and returned"><Box on={!!x.done} /></Pressable>}
+          right={!x.done && n != null ? <Tag tone={n < 0 ? "warn" : n <= 2 ? "sand" : "muted"}>{n < 0 ? "late" : rel(n)}</Tag> : null} />;
+      }) : <T size={14} muted style={{ paddingVertical: 14 }}>Permission slips, picture day, book orders. Add them so nothing is missed.</T>}</PRows>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 10 }}>
+        <Eyebrow>Lunch this week</Eyebrow>
+        <T size={13} weight="semibold" color={c.sageInk} onPress={() => { setLunch(Object.fromEntries(Object.entries(week).map(([i, v]) => [i, String(v)]))); setLunchOpen(true); }}>Edit</T>
+      </View>
+      <PRows>{[0, 1, 2, 3, 4].map(i => (
+        <View key={i} style={{ flexDirection: "row", alignItems: "center", minHeight: 44 }}>
+          <View style={{ width: 40 }}><Eyebrow><T size={11} weight="semibold" color={i === tIdx ? c.sageInk : c.muted}>{DOW[i]}</T></Eyebrow></View>
+          <T size={15.5} weight={i === tIdx ? "semibold" : "regular"} style={{ flex: 1 }}>{week[i] || "—"}</T>
+        </View>
+      ))}</PRows>
+      <SecHead label="Teachers and school contacts" action="Add" onAction={() => setEdit({ kind: "contact", preset: { role: "school", member: who?.id } })} />
+      <PRows>{cons.length ? cons.map(x => <PRow key={x.id} title={x.name} onPress={() => setEdit({ kind: "contact", rec: x })}
+        sub={[x.member && x.member !== "all" ? memberName(members, x.member) : "", x.note].filter(Boolean).join(" · ") || undefined}
+        right={x.phone ? <PhoneCopy phone={x.phone} name={x.name} /> : null} />) : <T size={14} muted style={{ paddingVertical: 14 }}>Add the teacher, the front office and the bus line.</T>}</PRows>
       <EntSheet value={edit} onClose={() => setEdit(null)} />
       <Sheet open={lunchOpen} onClose={() => setLunchOpen(false)} title="Lunch this week">
         {DAYS.map((d, i) => <Field key={d} label={d} value={lunch[i] || ""} onChangeText={t => setLunch(o => ({ ...o, [i]: t }))} placeholder="Pizza day" maxLength={60} />)}

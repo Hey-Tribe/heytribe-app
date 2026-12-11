@@ -1,31 +1,21 @@
-import { Linking, Pressable, View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+// Contacts: everyone the family calls, grouped by role, each number one tap to copy (the web app's Contacts).
 import { useCol } from "@/lib/store";
 import { ROLES } from "@/lib/entities";
 import { memberName } from "@/lib/family";
 import type { Contact, Member } from "@/lib/types";
 import { EntList } from "@/ui/EntList";
-import { useColors } from "@/ui/theme";
+import { PhoneCopy } from "@/ui/web";
 
 export default function Contacts() {
-  const members = useCol<Member>("members"), c = useColors();
-  const btn = (icon: keyof typeof Ionicons.glyphMap, a11y: string, url: string) => (
-    <Pressable onPress={() => Linking.openURL(url)} accessibilityRole="button" accessibilityLabel={a11y} hitSlop={6}
-      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.pill, alignItems: "center", justifyContent: "center" }}>
-      <Ionicons name={icon} size={18} color={c.sageInk} />
-    </Pressable>
-  );
+  const members = useCol<Member>("members");
   return (
-    <EntList<Contact> title="Contacts" kind="contact" col="contacts" add="Add contact" filter={x => !!x.name}
-      empty={{ title: "No contacts yet", body: "Doctors, teachers, sitters and emergency numbers, so anyone in the family can find them fast." }}
+    <EntList<Contact> title="Contacts" kind="contact" col="contacts" add="Add a contact" filter={x => !!x.name}
+      empty={{ title: "nobody saved yet", body: "Add the pediatrician, the school office, grandparents and your go-to sitter. Emergency contacts show up on the sitter sheet." }}
       groups={list => ROLES.map(([key, name]) => ({ title: name, items: list.filter(x => (x.role || "other") === key).sort((a, b) => a.name.localeCompare(b.name)) }))}
       row={x => ({
         title: x.name,
-        sub: [x.member && x.member !== "all" ? "for " + memberName(members, x.member) : "", x.phone, x.note].filter(Boolean).join(" · "),
-        right: <View style={{ flexDirection: "row", gap: 8 }}>
-          {x.phone ? btn("call-outline", `Call ${x.name}`, `tel:${x.phone.replace(/[^\d+]/g, "")}`) : null}
-          {x.email ? btn("mail-outline", `Email ${x.name}`, `mailto:${x.email}`) : null}
-        </View>,
+        sub: [x.member && x.member !== "all" ? memberName(members, x.member) : "", x.note].filter(Boolean).join(" · ") || undefined,
+        right: x.phone ? <PhoneCopy phone={x.phone} name={x.name} /> : null,
       })} />
   );
 }

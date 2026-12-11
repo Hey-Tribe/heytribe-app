@@ -87,7 +87,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { reloadFamilies(); checkTerms(); }, [reloadFamilies, checkTerms]);
 
-  const me = useMemo(() => !code ? null : picked[code] || rows.find(m => m.tribe_code === code)?.member_id || read(ME(code)), [code, rows, picked]);
+  // in the sample family you are Alex until you pick someone, as on the web
+  const me = useMemo(() => !code ? null : picked[code] || rows.find(m => m.tribe_code === code)?.member_id || read(ME(code)) || (code === SAMPLE ? "alex" : null), [code, rows, picked]);
 
   const value = useMemo<Ctx>(() => ({
     ready, session, needsTerms: !!session && needsTerms,

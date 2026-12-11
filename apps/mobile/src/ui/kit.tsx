@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { font, MEMBER, radius, space, useColors } from "./theme";
 import { useColorScheme } from "react-native";
+import { useGroupBar } from "./groupCtx";
+import { SampleBar } from "./sampleBar";
 
 /* ---------- text ---------- */
 type TProps = { children?: React.ReactNode; style?: StyleProp<TextStyle>; muted?: boolean; size?: number; weight?: keyof typeof font; numberOfLines?: number; center?: boolean; color?: string; strike?: boolean;
@@ -48,18 +50,28 @@ export function Pills<K extends string>({ items, value, onChange }: { items: Pil
   );
 }
 
-export function Page({ title, pills, children, action, scroll = true, back }: {
+export function Page({ title, pills, children, action, scroll = true, back, actions, sub, lead }: {
   title: string; pills?: React.ReactNode; children: React.ReactNode; action?: React.ReactNode; scroll?: boolean; back?: React.ReactNode;
+  actions?: React.ReactNode; sub?: string; // round buttons right of the title, and a line under it (the web's PageHead)
+  lead?: React.ReactNode; // something left of the title, like the baby's face
 }) {
-  const c = useColors(), insets = useSafeAreaInsets();
+  const c = useColors(), insets = useSafeAreaInsets(), bar = useGroupBar();
   const body = scroll
     ? <ScrollView contentContainerStyle={[s.content, { paddingBottom: 120 }]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
     : <View style={[s.content, { flex: 1 }]}>{children}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ paddingTop: insets.top + (back ? 4 : 16), paddingHorizontal: space.gutter }}>
-        {back}
-        <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontFamily: font.bold, fontSize: 30, lineHeight: 34, color: c.ink, letterSpacing: -0.3 }}>{title}</Text>
+      {bar ? <View style={{ paddingTop: insets.top + 14, backgroundColor: c.bg }}><View style={{ paddingHorizontal: space.gutter }}><SampleBar /></View>{bar}</View> : null}
+      <View style={{ paddingTop: bar ? 14 : insets.top + (back ? 4 : 16), paddingHorizontal: space.gutter }}>
+        {bar ? null : back}
+        <View style={{ flexDirection: "row", alignItems: lead ? "center" : "flex-start", justifyContent: "space-between", gap: 12 }}>
+          {lead}
+          <View style={{ flex: 1, gap: lead ? 0 : 6 }}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontFamily: font.bold, fontSize: 30, lineHeight: 34, color: c.ink, letterSpacing: -0.3 }}>{title}</Text>
+            {sub ? <T size={lead ? 12.5 : 14} muted>{sub}</T> : null}
+          </View>
+          {actions ? <View style={{ flexDirection: "row", gap: 8, marginTop: 0 }}>{actions}</View> : null}
+        </View>
       </View>
       {pills}
       {body}

@@ -7,6 +7,7 @@ import { useSession } from "@/lib/session";
 import { useColors } from "@/ui/theme";
 import { TermsGate } from "@/ui/TermsGate";
 import { PremiumProvider } from "@/lib/premium";
+import { HeyTribeHost } from "@/ui/HeyTribe";
 
 // Everything inside a family shares one copy of its data. Tabs sit at the bottom; other areas open on top of them.
 export default function AppLayout() {
@@ -19,6 +20,7 @@ export default function AppLayout() {
       <PremiumProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
         <TermsGate />
+        <HeyTribeHost />
       </PremiumProvider>
     </FamilyProvider>
   );

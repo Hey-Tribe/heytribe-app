@@ -1,15 +1,17 @@
 import { Pressable, ScrollView, useColorScheme, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCol, useFamily } from "@/lib/store";
-import { DOW, eventsOn, timeLabel, todayKey } from "@/lib/dates";
+import { DOW, eventsOn, todayKey } from "@/lib/dates";
+import { fmtT } from "@/lib/today";
 import { fromHHMM } from "@/lib/entities";
 import { choreOn, weekStars } from "@/lib/family";
 import type { Chore, Event, Member, Routine } from "@/lib/types";
-import { Avatar, Button, T } from "@/ui/kit";
+import { T } from "@/ui/kit";
+import { Face, Ico } from "@/ui/art";
+import { Empty, Eyebrow, GhostBtn } from "@/ui/web";
 import { useSave } from "@/ui/useSave";
-import { MEMBER, radius, useColors } from "@/ui/theme";
+import { MEMBER, useColors } from "@/ui/theme";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -27,47 +29,50 @@ export default function Kid() {
   const mine = chores.filter(ch => ch.member === id && choreOn(ch, k));
   const stars = weekStars(chores, id);
 
-  const big = (on: boolean, label: string, onPress: () => void, star = false) => (
-    <Pressable key={label} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 68, paddingHorizontal: 18, borderRadius: radius.card, backgroundColor: on ? c.pillOn : c.surface, borderWidth: 1, borderColor: c.hairline }}>
-      <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: on ? c.sageBtn : c.line, backgroundColor: on ? c.sageBtn : "transparent", alignItems: "center", justifyContent: "center" }}>
-        {on ? <Ionicons name={star ? "star" : "checkmark"} size={24} color="#fff" /> : null}
-      </View>
-      <T size={20} weight="medium" strike={on} style={{ flex: 1 }}>{label}</T>
-    </Pressable>
-  );
+  // the web's big steps: a square box that fills sage for routine steps and rose with a star for chores
+  const big = (on: boolean, label: string, onPress: () => void, star = false) => {
+    const tone = star ? c.rose : c.sage;
+    return (
+      <Pressable key={label} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
+        style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: c.surface, borderWidth: 2, borderColor: on ? tone : c.line }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 3, borderColor: on ? tone : c.faint, backgroundColor: on ? tone : "transparent", alignItems: "center", justifyContent: "center" }}>
+          {on ? <Ico n={star ? "star" : "tick"} s={24} sw={star ? 2 : 3.2} color="#fff" /> : null}
+        </View>
+        <T size={20} weight="medium" strike={on} color={on ? c.muted : c.ink} style={{ flex: 1 }}>{label}</T>
+      </Pressable>
+    );
+  };
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 40, gap: 22 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <Avatar name={m.name} color={m.color} size={68} />
+        <Face m={m} size={76} />
         <View style={{ flex: 1 }}>
-          <T size={28} weight="bold" color={c.sageInk}>Hi {m.name}!</T>
-          <T size={22} weight="medium">{DAYS[ti] || DOW[ti]}</T>
+          <T size={30} weight="bold" color={c.sageInk} style={{ lineHeight: 32 }}>Hi {m.name}!</T>
+          <T size={30} weight="bold" style={{ lineHeight: 34 }}>{DAYS[ti] || DOW[ti]}</T>
         </View>
-        <Button label="Done" kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace("/family"))} />
+        <GhostBtn label="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace("/family"))} />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.card, backgroundColor: (dark ? MEMBER.dark : MEMBER.light).rose }}>
-        <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: MEMBER.dot.rose, alignItems: "center", justifyContent: "center" }}><Ionicons name="star" size={26} color="#fff" /></View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 22, backgroundColor: (dark ? MEMBER.dark : MEMBER.light).rose }}>
+        <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: MEMBER.dot.rose, alignItems: "center", justifyContent: "center" }}><Ico n="star" s={26} sw={2} color="#fff" /></View>
         <View style={{ flex: 1 }}>
-          <T size={26} weight="bold">{stars} {stars === 1 ? "star" : "stars"}</T>
-          <T muted>{m.reward ? `Saving up for ${m.reward}` : "this week"}</T>
+          <T size={30} weight="bold" style={{ lineHeight: 32 }}>{stars} {stars === 1 ? "star" : "stars"}</T>
+          <T size={14} color={c.roseInk}>this week{m.reward ? " · saving for " + m.reward : ""}</T>
         </View>
       </View>
-      {evs.length ? <View style={{ gap: 10 }}><T size={14} weight="semibold" muted>TODAY</T>
-        {evs.map(e => <View key={e.id} style={{ flexDirection: "row", gap: 14, alignItems: "center", minHeight: 60, paddingHorizontal: 18, borderRadius: radius.card, backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline }}>
-          <T size={18} weight="semibold" style={{ width: 80 }}>{e.allDay ? "All day" : timeLabel(e.start)}</T><T size={20} style={{ flex: 1 }}>{e.title}</T></View>)}</View> : null}
+      {evs.length ? <View style={{ gap: 10 }}><Eyebrow>Today</Eyebrow>
+        {evs.map(e => <View key={e.id} style={{ flexDirection: "row", gap: 16, alignItems: "center", paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: c.surface, borderWidth: 2, borderColor: c.line }}>
+          <T size={19} weight="bold" style={{ width: 72 }}>{e.allDay ? "All day" : fmtT(e.start)}</T><T size={20} weight="medium" style={{ flex: 1 }}>{e.title}</T></View>)}</View> : null}
       {routines.map(r => {
         const done = r.done?.[k] || {};
         return <View key={r.id} style={{ gap: 10 }}>
-          <T size={14} weight="semibold" muted>{r.name.toUpperCase()}{r.time ? " · " + timeLabel(fromHHMM(r.time)) : ""}</T>
+          <Eyebrow>{r.name}{r.time ? " · " + fmtT(fromHHMM(r.time)) : ""}</Eyebrow>
           {(r.steps || []).map(s => big(!!done[s.id], s.text, () => save(fam.merge("routines", r.id, { done: { [k]: { [s.id]: !done[s.id] } } }))))}
         </View>;
       })}
-      {mine.length ? <View style={{ gap: 10 }}><T size={14} weight="semibold" muted>CHORES</T>
+      {mine.length ? <View style={{ gap: 10 }}><Eyebrow>Chores</Eyebrow>
         {mine.map(ch => { const on = !!ch.done?.[k]; return big(on, ch.title, () => save(fam.merge("chores", ch.id, { done: { [k]: on ? null : true } })), true); })}</View> : null}
-      {!evs.length && !routines.length && !mine.length ? <View style={{ alignItems: "center", gap: 6, paddingVertical: 40 }}>
-        <T size={22} weight="semibold" color={c.sageInk}>Nothing to do today!</T><T muted center>Ask a grown-up to add chores or a routine.</T></View> : null}
+      {!evs.length && !routines.length && !mine.length ? <Empty hand="nothing to do today!" body="Ask a grown-up to add chores or a routine." /> : null}
     </ScrollView>
   );
 }

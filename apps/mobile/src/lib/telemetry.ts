@@ -23,7 +23,9 @@ Sentry.init({
 export { Sentry };
 
 export const posthog = new PostHog(process.env.EXPO_PUBLIC_POSTHOG_KEY || POSTHOG_KEY, {
-  host: POSTHOG_HOST, captureAppLifecycleEvents: false, disabled: __DEV__,
+  host: POSTHOG_HOST, captureAppLifecycleEvents: false, disabled: __DEV__ || platform === "web",
+  // the browser preview has no file storage; the phone builds keep PostHog's default
+  ...(platform === "web" ? { persistence: "memory" as const } : {}),
 });
 posthog.register({ app: APP_SLUG, platform });
 

@@ -1,0 +1,41 @@
+# HeyTribe
+
+> HeyTribe is a shared family organizer app: one shared calendar, chore charts, grocery lists, dinner menus and medicine reminders that everyone in the family sees, kept in sync. Free to start. Use it today on the web at https://www.heytribe.app/app/; iPhone and Android apps are coming soon.
+
+Pricing: every feature has a free version. Each new family ("tribe") gets 14 days of Premium free, with no card needed. After that, Premium is $4.99 a month or $39.99 a year per tribe, plus any tax, and covers everyone in the tribe. See https://www.heytribe.app/pricing.html.
+
+The site is in English, with Spanish versions of the core pages under https://www.heytribe.app/es/.
+
+## Main pages
+
+- [Home](https://www.heytribe.app/): what HeyTribe does and who it is for
+- [Features](https://www.heytribe.app/features.html): shared calendar, chore charts, grocery lists, dinner menu, baby log, routines, health, school, sitter sheet, bills, documents and trips
+- [Hey Tribe](https://www.heytribe.app/hey-tribe.html): add family plans by typing a sentence
+- [Pricing](https://www.heytribe.app/pricing.html): free plan and Premium pricing
+- [Free vs Premium](https://www.heytribe.app/free-vs-premium.html): what each plan includes
+- [Compare family apps](https://www.heytribe.app/compare-family-apps.html): how HeyTribe compares with other family organizer apps
+- [Get HeyTribe](https://www.heytribe.app/join.html): start or join a family on the web
+- [About](https://www.heytribe.app/about.html): who makes HeyTribe and why
+- [Help center](https://www.heytribe.app/help.html): getting started, billing and privacy questions
+- [Contact](https://www.heytribe.app/contact.html): help, press and partnerships
+- [Español](https://www.heytribe.app/es/): the Spanish home page
+
+## Guides and tools
+
+- [Guides](https://www.heytribe.app/guides.html): practical guides on routines, chores, school, meals, travel and organizing a home with kids
+- [Blog](https://www.heytribe.app/blog.html): ideas for organizing family life
+- [Chore generator](https://www.heytribe.app/chore-generator.html): chore ideas by age
+- [Templates](https://www.heytribe.app/templates.html): family planning templates
+- [Printables](https://www.heytribe.app/printables.html): printable charts and checklists
+
+## Privacy and legal
+
+- [Privacy policy](https://www.heytribe.app/privacy.html)
+- [Privacy for families](https://www.heytribe.app/privacy-for-families.html)
+- [Delete your account](https://www.heytribe.app/delete-account.html)
+- [Terms of service](https://www.heytribe.app/terms.html)
+- [Open-source licenses](https://www.heytribe.app/licenses.html)
+
+## Optional
+
+- [Sitemap](https://www.heytribe.app/sitemap.xml): every public page, English and Spanish

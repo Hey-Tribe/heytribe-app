@@ -136,7 +136,7 @@ if(df){
   var ta = $("#demo-text");
   if(ES && ta.getAttribute("data-es")) ta.value = ta.getAttribute("data-es");
   df.addEventListener("submit", function(e){ e.preventDefault(); if(ta.value.trim()) renderDemo(ta.value.trim()); });
-  $$(".demo .chip").forEach(function(b){ b.addEventListener("click", function(){ ta.value = ES ? b.textContent.trim() : b.getAttribute("data-ex"); renderDemo(ta.value); }); });
+  $$(".demo .chip, .gh-bar .chip").forEach(function(b){ b.addEventListener("click", function(){ ta.value = ES ? b.textContent.trim() : b.getAttribute("data-ex"); renderDemo(ta.value); }); });
   renderDemo(ta.value.trim());
 }
 
@@ -144,12 +144,13 @@ if(df){
 var toy = $("#toy");
 if(toy){
   var GOAL = +toy.getAttribute("data-goal") || 15, rots = [0];
-  function count(){ return $$(".stamp.on", toy).length; }
+  var BASE = +toy.getAttribute("data-base") || 0; /* stars already earned before today */
+  function count(){ return BASE + $$(".stamp.on", toy).length; }
   function update(celebrate){
     var n = count(), pct = Math.min(100, Math.round(n / GOAL * 100));
     $("#toy-meter").style.width = pct + "%";
     $("#toy-count").textContent = n;
-    var msg = $("#toy-msg");
+    var msg = $("#toy-msg"); if(!msg) return;
     if(n >= GOAL){ msg.textContent = "Movie night unlocked!"; }
     else msg.textContent = (GOAL - n) + (GOAL - n === 1 ? " star to movie night" : " stars to movie night");
   }

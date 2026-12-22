@@ -66,7 +66,7 @@ async function main() {
       };
       walk(document.body);
       document.title = tr(document.title) || document.title;
-      for (const m of document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[name="twitter:title"],meta[name="twitter:description"],meta[property="og:image:alt"]')) {
+      for (const m of document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[name="twitter:title"],meta[name="twitter:description"],meta[property="og:image:alt"],meta[name="twitter:image:alt"]')) {
         const o = tr(m.getAttribute("content") || ""); if (o) m.setAttribute("content", o);
       }
       const esHref = file => "/es/" + (file === "index.html" ? "" : file);

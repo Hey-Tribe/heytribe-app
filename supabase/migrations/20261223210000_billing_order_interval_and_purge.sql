@@ -172,6 +172,7 @@ begin
   return new;
 end $$;
 drop trigger if exists site_submissions_limit on public.site_submissions;
+revoke all on function public.site_submissions_limit() from public, anon, authenticated;
 create trigger site_submissions_limit before insert on public.site_submissions for each row execute function public.site_submissions_limit();
 
 -- 4. Daily metrics: compute real MRR cents from plan_interval ($4.99/mo = 499c, $39.99/yr = 333c/mo)
@@ -304,7 +305,7 @@ begin
   limit 100;
 end;
 $$;
-revoke all on function public.admin_deletion_requests() from public;
+revoke all on function public.admin_deletion_requests() from public, anon;
 grant execute on function public.admin_deletion_requests() to authenticated;
 
 create or replace function public.admin_purge_deletion(p_id bigint)
@@ -327,7 +328,7 @@ begin
   return v_res;
 end;
 $$;
-revoke all on function public.admin_purge_deletion(bigint) from public;
+revoke all on function public.admin_purge_deletion(bigint) from public, anon;
 grant execute on function public.admin_purge_deletion(bigint) to authenticated;
 
 create or replace function public.cron_purge_expired_deletions(p_secret text)

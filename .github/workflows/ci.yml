@@ -99,4 +99,4 @@ jobs:
         if: env.HAS_TOKEN == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase gen types typescript --project-id ayafbypcbsfmqckuwqom --schema public > /tmp/live.ts && diff -u packages/shared/src/database.types.ts /tmp/live.ts
+        run: supabase gen types typescript --project-id ayafbypcbsfmqckuwqom --schema public > /tmp/live.ts && node supabase/check-types-drift.mjs packages/shared/src/database.types.ts /tmp/live.ts

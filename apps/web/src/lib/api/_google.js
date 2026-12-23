@@ -9,6 +9,10 @@ import { ANDROID_PACKAGE } from "@heytribe/shared/constants";
 export const PACKAGE = () => process.env.GOOGLE_PLAY_PACKAGE || ANDROID_PACKAGE;
 export const googleReady = () => !!(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT && process.env.BILLING_SYNC_SECRET);
 export const isPremiumProduct = id => /premium/i.test(String(id || ""));
+export function productInterval(id) {
+  if (!id) return null;
+  return /year|annual/i.test(String(id)) ? "year" : "month";
+}
 
 const b64u = b => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 let cached = { token: null, exp: 0 };

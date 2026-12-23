@@ -32,6 +32,11 @@ export function verifyJws(jws, root = APPLE_ROOT_G3, now = new Date()) {
 export const BUNDLE_ID = () => process.env.APPLE_BUNDLE_ID || "app.heytribe.ios";
 export const PRODUCT_IDS = () => [process.env.APPLE_PRODUCT_ID || "app.heytribe.premium.monthly", process.env.APPLE_PRODUCT_ID_YEARLY || "app.heytribe.premium.yearly"];
 export const isPremiumProduct = id => PRODUCT_IDS().includes(id);
+export function productInterval(id) {
+  const yearly = process.env.APPLE_PRODUCT_ID_YEARLY || "app.heytribe.premium.yearly";
+  if (!id) return null;
+  return id === yearly || /year|annual/i.test(String(id)) ? "year" : "month";
+}
 
 // what a signed transaction means for the family's plan
 export function txStatus(tx, now = Date.now()) {

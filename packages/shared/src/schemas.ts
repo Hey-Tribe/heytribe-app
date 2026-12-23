@@ -47,6 +47,7 @@ export const CronHeaders = z.object({ authorization: z.string().regex(/^Bearer .
 export const StripeEvent = z.object({
   id: z.string(),
   type: z.string(),
+  created: z.number().optional(),
   data: z.object({ object: z.record(z.any()) })
 });
 export const ResendInbound = z.object({ type: z.string(), data: z.record(z.any()) });

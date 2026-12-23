@@ -193,12 +193,36 @@ function FamilyDrawer({ t, close }) {
 
 /* ---------- people ---------- */
 function People() {
-  const [q, dq, setQ] = useSearch();
-  const st = useLoad(() => rpc("admin_users", { p_q: dq.trim(), p_limit: 200, p_offset: 0 }), [dq]);
+  const A = useA(), [q, dq, setQ] = useSearch(), [busyId, setBusyId] = useState(null), [rev, setRev] = useState(0);
+  const st = useLoad(async () => {
+    const [users, deletions] = await Promise.all([
+      rpc("admin_users", { p_q: dq.trim(), p_limit: 200, p_offset: 0 }),
+      rpc("admin_deletion_requests").catch(() => [])
+    ]);
+    return { users, deletions: (deletions || []).filter(d => !d.done_at) };
+  }, [dq, rev]);
+  const eraseNow = async d => {
+    if (!window.confirm(`Permanently erase ${d.kind === "account" ? "account " + (d.email || "#" + d.id) : "family " + (d.tribes || []).join(", ")} now? This cannot be undone.`)) return;
+    setBusyId(d.id);
+    try {
+      await rpc("admin_purge_deletion", { p_id: d.id });
+      A.toast("Permanently erased");
+      setRev(r => r + 1);
+    } catch (e) {
+      A.toast(e.message || "Could not erase");
+    } finally {
+      setBusyId(null);
+    }
+  };
   return <>
     <div className="head"><div><h1>People</h1><p className="sub">Everyone who has made a HeyTribe login.</p></div><input className="search" id="q" placeholder="Search by email" value={q} onChange={e => setQ(e.target.value)} /></div>
-    <div id="pt"><Screen st={st}>{rows => rows.length ? <><div className="tblwrap"><table className="tbl"><thead><tr><th>Email</th><th>Families</th><th>Signed up</th><th>Last sign-in</th><th>Email</th></tr></thead><tbody>
-      {rows.map((u, i) => <tr key={i}><td>{u.email}</td><td>{(u.tribes || []).length ? u.tribes.map((t, j) => <span key={j}>{j ? " " : ""}<span className="pill">{t.name}</span></span>) : <span className="sub">none yet</span>}</td><td>{fmtD(u.created_at)}</td><td>{ago(u.last_sign_in_at)}</td><td>{u.confirmed ? <span className="badge b-active">Confirmed</span> : <span className="badge b-past_due">Unconfirmed</span>}</td></tr>)}</tbody></table></div><p className="sub">{rows[0].total} people</p></> : <div className="card empty">No sign-ups yet.</div>}</Screen></div>
+    <div id="pt"><Screen st={st}>{({ users, deletions }) => <>
+      {deletions.length ? <div className="card" style={{ marginBottom: 16 }}><h2 style={{ fontSize: 18, marginBottom: 4 }}>Pending deletions</h2><p className="sub" style={{ marginBottom: 10 }}>Automatically erased 30 days after the request, or erase immediately below.</p><div className="tblwrap"><table className="tbl"><thead><tr><th>Email</th><th>Type</th><th>Families</th><th>Requested</th><th>Auto-erase</th><th></th></tr></thead><tbody>
+        {deletions.map(d => <tr key={d.id}><td>{d.email || "Removed"}</td><td><span className="pill">{d.kind}</span></td><td>{(d.tribes || []).join(", ") || "None"}</td><td>{fmtD(d.requested_at)}</td><td>{fmtD(d.purge_after)}</td><td><button className="btn ghost sm" disabled={busyId === d.id} onClick={() => eraseNow(d)}>{busyId === d.id ? "Erasing..." : "Erase now"}</button></td></tr>)}
+      </tbody></table></div></div> : null}
+      {users.length ? <><div className="tblwrap"><table className="tbl"><thead><tr><th>Email</th><th>Families</th><th>Signed up</th><th>Last sign-in</th><th>Email</th></tr></thead><tbody>
+        {users.map((u, i) => <tr key={i}><td>{u.email}</td><td>{(u.tribes || []).length ? u.tribes.map((t, j) => <span key={j}>{j ? " " : ""}<span className="pill">{t.name}</span></span>) : <span className="sub">none yet</span>}</td><td>{fmtD(u.created_at)}</td><td>{ago(u.last_sign_in_at)}</td><td>{u.confirmed ? <span className="badge b-active">Confirmed</span> : <span className="badge b-past_due">Unconfirmed</span>}</td></tr>)}</tbody></table></div><p className="sub">{users[0].total} people</p></> : <div className="card empty">No sign-ups yet.</div>}
+    </>}</Screen></div>
   </>;
 }
 

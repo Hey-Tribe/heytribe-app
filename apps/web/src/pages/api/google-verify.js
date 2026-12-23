@@ -5,7 +5,7 @@ import { GoogleVerifyBody, parseOr400 } from "../../lib/schemas.js";
 // token here: POST { token, code } with the signed-in user's token. The purchase is confirmed with Google,
 // tied to this login (the app sets the obfuscated account id to the HeyTribe user id), and saved to the family.
 import { sbKey, sbUrl } from "../../lib/api/_sb.js";
-import { googleReady, verifyPurchase, googleSync, isPremiumProduct } from "../../lib/api/_google.js";
+import { googleReady, verifyPurchase, googleSync, isPremiumProduct, productInterval } from "../../lib/api/_google.js";
 
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
@@ -31,7 +31,7 @@ async function handler(req, res) {
   if (!rows.length) return res.status(403).json({ error: "You're not in that family." });
 
   try {
-    const out = await googleSync({ p_code: code, p_order: p.order, p_status: p.status, p_period_end: p.periodEnd });
+    const out = await googleSync({ p_code: code, p_order: p.order, p_status: p.status, p_period_end: p.periodEnd, p_event_at: new Date().toISOString(), p_interval: productInterval(p.productId) });
     if (out === "in_use") return res.status(409).json({ error: "This Google Play subscription already pays for another family." });
     if (out !== "ok") return res.status(400).json({ error: "Couldn't find that family." });
   } catch (e) { return res.status(502).json({ error: "Couldn't save your purchase. Try Restore purchases in a minute." }); }

@@ -7,6 +7,7 @@ import { ResendInbound } from "../../lib/schemas.js";
 // The Resend account also receives mail for other domains: only messages to an @heytribe.app address are forwarded.
 import crypto from "node:crypto";
 import PostalMime from "postal-mime";
+import { renderInboundForward } from "../../lib/api/_email.js";
 
 export const config = { api: { bodyParser: false }, maxDuration: 30 };
 const DOMAIN = "heytribe.app";
@@ -53,9 +54,14 @@ export function buildForward(meta, parsed) {
   const head = `Forwarded from ${DOMAIN}. Reply to answer ${from}.`;
   const lines = [`From: ${from}`, `To: ${to}`, meta.created_at ? `Date: ${meta.created_at}` : ""].filter(Boolean);
   const text = `${head}\n${lines.join("\n")}\n\n${(parsed && parsed.text) || ""}`.trim();
-  const html = `<div style="font:13px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#555;border-bottom:1px solid #ddd;padding:0 0 10px;margin:0 0 14px">` +
-    `${esc(head)}<br>${lines.map(esc).join("<br>")}</div>` +
-    ((parsed && parsed.html) || `<pre style="white-space:pre-wrap;font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif">${esc((parsed && parsed.text) || "")}</pre>`);
+  const originalBodyHtml = (parsed && parsed.html) || `<pre style="white-space:pre-wrap;margin:0;font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif">${esc((parsed && parsed.text) || "")}</pre>`;
+  const html = renderInboundForward({
+    originalSubject: subject,
+    from,
+    to: to || `hello@${DOMAIN}`,
+    date: meta.created_at || new Date().toISOString(),
+    originalBodyHtml,
+  });
   let size = 0;
   const attachments = ((parsed && parsed.attachments) || []).map(a => ({
     filename: a.filename || "attachment", content: String(a.content || ""), content_type: a.mimeType || undefined

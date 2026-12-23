@@ -65,6 +65,8 @@ async function handler(req, res) {
       "subscription_data[metadata][tribe_code]": code,
       "metadata[user_id]": user.id, // analytics only: PostHog id hey-tribe:<user id>
       "subscription_data[metadata][user_id]": user.id,
+      "metadata[plan_interval]": plan === "year" && yearlyPrice ? "year" : "month",
+      "subscription_data[metadata][plan_interval]": plan === "year" && yearlyPrice ? "year" : "month",
       allow_promotion_codes: "true",
       locale: lang === "es" ? "es" : "auto"
     };

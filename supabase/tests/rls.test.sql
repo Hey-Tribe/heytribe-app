@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(70);
+select plan(71);
 
 -- Two people, each with their own family; plus a third who asked to join family A and is still pending.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -111,7 +111,7 @@ select is((select count(*)::int from pg_namespace n where n.nspname = 'private' 
 select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')
     and p.proname not in ('apple_event', 'apple_revoke_done', 'apple_revoke_pending', 'apple_sync', 'billing_orphans', 'billing_sync',
-                          'calendar_feed', 'can_read', 'cron_daily_metrics', 'email_done', 'google_sync', 'email_feed', 'email_stops_list',
+                          'calendar_feed', 'can_read', 'cron_daily_metrics', 'cron_purge_expired_deletions', 'email_done', 'google_sync', 'email_feed', 'email_stops_list',
                           'is_admin', 'is_member', 'reminder_done', 'reminder_feed', 'sitter_sheet')),
   '{}'::text[], 'no unreviewed full-rights function is open to signed-out visitors');
 -- Every admin function a signed-in user can call must check the caller itself: is_admin(), or a role check through
@@ -139,6 +139,7 @@ select ok(not has_table_privilege('anon', 'public.terms_acceptances', 'select'),
 select throws_ok($$ select apple_revoke_pending('wrong') $$, '42501', null, 'apple_revoke_pending refuses a wrong secret');
 select throws_ok($$ select apple_event('wrong', 'x', 'account-delete', null) $$, '42501', null, 'apple_event refuses a wrong secret');
 select throws_ok($$ select email_stops_list(null) $$, '42501', null, 'email_stops_list refuses no secret');
+select throws_ok($$ select cron_purge_expired_deletions('wrong') $$, '42501', null, 'cron_purge_expired_deletions refuses a wrong secret');
 reset role;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select lives_ok($$ insert into terms_acceptances(terms_version, privacy_version, source) values ('2026-11-06', '2026-11-06', 'sign_up') $$, 'Ana can record that she agreed');

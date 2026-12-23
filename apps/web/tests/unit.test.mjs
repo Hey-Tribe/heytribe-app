@@ -337,11 +337,11 @@ test("cron routes refuse requests without the CRON_SECRET bearer", async () => {
   assert.equal(cronAllowed({ headers: { authorization: "Bearer " + "c".repeat(32) } }), true);
   const { default: daily } = await import("../src/pages/api/cron/daily-metrics.js");
   let r = resMock(); await daily({ method: "GET", headers: {} }, r); assert.equal(r.code, 401);
-  let called = null;
-  await withFetch(async (url, o) => { called = { url: String(url), body: JSON.parse(o.body) }; return new Response("3", { status: 200 }); }, async () => {
+  const called = [];
+  await withFetch(async (url, o) => { called.push({ url: String(url), body: JSON.parse(o.body) }); return new Response("3", { status: 200 }); }, async () => {
     r = resMock(); await daily({ method: "GET", headers: { authorization: "Bearer " + "c".repeat(32) } }, r);
   });
-  assert.equal(r.code, 200); assert.match(called.url, /rpc\/cron_daily_metrics$/); assert.equal(called.body.p_days, 3);
+  assert.equal(r.code, 200); assert.match(called[0].url, /rpc\/cron_daily_metrics$/); assert.equal(called[0].body.p_days, 3); assert.match(called[1].url, /rpc\/cron_purge_expired_deletions$/);
   delete process.env.CRON_SECRET;
 });
 
@@ -393,4 +393,45 @@ test("Google Play routes refuse requests until set up, and notifications need th
   const { default: notes } = await import("../src/pages/api/google-notifications.js");
   r = resMock(); await notes({ method: "POST", query: { key: "wrong" }, headers: {}, body: {} }, r); assert.equal(r.code, 401);
   delete process.env.GOOGLE_RTDN_SECRET;
+});
+
+
+/* ---------- Subscription interval & daily purge ---------- */
+test("Stripe, Apple, and Google helpers resolve monthly vs yearly subscription intervals", async () => {
+  const { extractStripeInterval } = await import("../src/lib/api/stripe-webhook.js");
+  const { productInterval: appleInterval } = await import("../src/lib/api/_apple.js");
+  const { productInterval: googleInterval } = await import("../src/lib/api/_google.js");
+
+  assert.equal(extractStripeInterval({ items: { data: [{ price: { recurring: { interval: "month" } } }] } }), "month");
+  assert.equal(extractStripeInterval({ items: { data: [{ price: { recurring: { interval: "year" } } }] } }), "year");
+  assert.equal(extractStripeInterval({ metadata: { plan_interval: "year" } }), "year");
+  assert.equal(extractStripeInterval({ metadata: { plan_interval: "week" } }), null);
+  assert.equal(extractStripeInterval({}), null);
+
+  assert.equal(appleInterval("app.heytribe.premium.monthly"), "month");
+  assert.equal(appleInterval("app.heytribe.premium.yearly"), "year");
+  assert.equal(appleInterval(null), null);
+
+  assert.equal(googleInterval("heytribe_premium_monthly"), "month");
+  assert.equal(googleInterval("heytribe_premium_annual"), "year");
+  assert.equal(googleInterval(""), null);
+});
+
+test("daily-metrics cron runs both metrics and expired deletion purge", async () => {
+  process.env.CRON_SECRET = "test-cron-secret-1234567890";
+  const { default: h } = await import("../src/pages/api/cron/daily-metrics.js");
+  const called = [];
+  const r = resMock();
+  await withFetch(async (url) => {
+    called.push(String(url));
+    if (String(url).includes("cron_daily_metrics")) return new Response("3", { status: 200 });
+    if (String(url).includes("cron_purge_expired_deletions")) return new Response("2", { status: 200 });
+    return new Response("{}", { status: 200 });
+  }, () => h({ method: "GET", headers: { authorization: "Bearer test-cron-secret-1234567890" }, query: {} }, r));
+  assert.equal(r.code, 200);
+  assert.equal(r.body.rows, 3);
+  assert.equal(r.body.purged, 2);
+  assert.ok(called.some(u => u.includes("cron_daily_metrics")));
+  assert.ok(called.some(u => u.includes("cron_purge_expired_deletions")));
+  delete process.env.CRON_SECRET;
 });

@@ -5,7 +5,7 @@ import { AppleVerifyBody, parseOr400 } from "../../lib/schemas.js";
 // transaction from StoreKit here: POST { jws, code } with the signed-in user's token.
 // Needs: BILLING_SYNC_SECRET, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Optional: APPLE_BUNDLE_ID, APPLE_PRODUCT_ID.
 import { sbKey, sbUrl } from "../../lib/api/_sb.js";
-import { verifyJws, txStatus, appleSync, BUNDLE_ID, isPremiumProduct } from "../../lib/api/_apple.js";
+import { verifyJws, txStatus, appleSync, BUNDLE_ID, isPremiumProduct, productInterval } from "../../lib/api/_apple.js";
 
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
@@ -35,7 +35,7 @@ async function handler(req, res) {
 
   const status = txStatus(tx);
   try {
-    const out = await appleSync({ p_code: code, p_otx: String(tx.originalTransactionId), p_status: status, p_period_end: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null });
+    const out = await appleSync({ p_code: code, p_otx: String(tx.originalTransactionId), p_status: status, p_period_end: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null, p_event_at: tx.signedDate ? new Date(tx.signedDate).toISOString() : null, p_interval: productInterval(tx.productId) });
     if (out === "in_use") return res.status(409).json({ error: "This Apple subscription already pays for another family." });
     if (out !== "ok") return res.status(400).json({ error: "Couldn't find that family." });
   } catch (e) { return res.status(502).json({ error: "Couldn't save your purchase. Try Restore purchases in a minute." }); }

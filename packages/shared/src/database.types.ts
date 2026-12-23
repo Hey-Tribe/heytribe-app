@@ -371,14 +371,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "campaign": string | null,"current_period_end": string | null,"note": string | null,"plan": string,"source": string | null,"status": string,"stripe_customer_id": string | null,"stripe_subscription_id": string | null,"trial_ends_at": string | null,"tribe_code": string,"updated_at": string
+                    "billing_event_at": string | null,"campaign": string | null,"current_period_end": string | null,"note": string | null,"plan": string,"plan_interval": string | null,"source": string | null,"status": string,"stripe_customer_id": string | null,"stripe_subscription_id": string | null,"trial_ends_at": string | null,"tribe_code": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "campaign"?: string | null,"current_period_end"?: string | null,"note"?: string | null,"plan"?: string,"source"?: string | null,"status"?: string,"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_ends_at"?: string | null,"tribe_code": string,"updated_at"?: string
+                    "billing_event_at"?: string | null,"campaign"?: string | null,"current_period_end"?: string | null,"note"?: string | null,"plan"?: string,"plan_interval"?: string | null,"source"?: string | null,"status"?: string,"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_ends_at"?: string | null,"tribe_code": string,"updated_at"?: string
                   }
                   Update: {
-                    "campaign"?: string | null,"current_period_end"?: string | null,"note"?: string | null,"plan"?: string,"source"?: string | null,"status"?: string,"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_ends_at"?: string | null,"tribe_code"?: string,"updated_at"?: string
+                    "billing_event_at"?: string | null,"campaign"?: string | null,"current_period_end"?: string | null,"note"?: string | null,"plan"?: string,"plan_interval"?: string | null,"source"?: string | null,"status"?: string,"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null,"trial_ends_at"?: string | null,"tribe_code"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -480,6 +480,11 @@ isOneToOne: false
 "admin_db_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_deletion_requests":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done_at": string,"email": string,"id": number,"kind": string,"purge_after": string,"requested_at": string,"tribes": (string)[]
+            }[]
+                           },
 "admin_errors":
 { Args: { "p_days"?: number }; Returns: {
               "area": string,"last_at": string,"line": number,"message": string,"n": number,"path": string,"source": string,"ua": string,"visitors": number
@@ -493,6 +498,9 @@ isOneToOne: false
                            },
 "admin_marketing":
 { Args: { "p_days"?: number }; Returns: Json
+                           },
+"admin_purge_deletion":
+{ Args: { "p_id": number }; Returns: Json
                            },
 "admin_set_subscription":
 { Args: { "p_code": string,"p_note"?: string,"p_status": string,"p_trial_days"?: number }; Returns: undefined
@@ -557,13 +565,18 @@ isOneToOne: false
             }[]
                            },
 "apple_sync":
-{ Args: { "p_code": string,"p_otx": string,"p_period_end": string,"p_secret": string,"p_status": string }; Returns: string
+{ Args: { "p_code": string,"p_event_at"?: string,"p_interval"?: string,"p_otx": string,"p_period_end": string,"p_secret": string,"p_status": string }; Returns: string
                            },
 "apple_token_save":
 { Args: { "p_client"?: string,"p_token": string }; Returns: boolean
                            },
+"billing_orphans":
+{ Args: { "p_secret": string }; Returns: {
+              "stripe_subscription_id": string,"tribe_code": string
+            }[]
+                           },
 "billing_sync":
-{ Args: { "p_code": string,"p_customer": string,"p_period_end": string,"p_secret": string,"p_status": string,"p_subscription": string }; Returns: boolean
+{ Args: { "p_code": string,"p_customer": string,"p_event_at"?: string,"p_interval"?: string,"p_period_end": string,"p_secret": string,"p_status": string,"p_subscription": string }; Returns: boolean
                            },
 "calendar_feed":
 { Args: { "p_token": string }; Returns: Json
@@ -586,6 +599,9 @@ isOneToOne: false
 "cron_daily_metrics":
 { Args: { "p_days"?: number,"p_secret": string }; Returns: number
                            },
+"cron_purge_expired_deletions":
+{ Args: { "p_secret": string }; Returns: number
+                           },
 "doc_merge":
 { Args: { "p_code": string,"p_col": string,"p_id": string,"p_patch": Json }; Returns: undefined
                            },
@@ -599,7 +615,7 @@ isOneToOne: false
 { Args: { "p_secret": string }; Returns: (string)[]
                            },
 "google_sync":
-{ Args: { "p_code": string,"p_order": string,"p_period_end": string,"p_secret": string,"p_status": string }; Returns: string
+{ Args: { "p_code": string,"p_event_at"?: string,"p_interval"?: string,"p_order": string,"p_period_end": string,"p_secret": string,"p_status": string }; Returns: string
                            },
 "ht_ai_take":
 { Args: { "p_code": string,"p_enforce": boolean }; Returns: boolean

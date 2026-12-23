@@ -17,6 +17,13 @@ The site and app were made plainer in October 2026 because they read as AI-gener
 - Feature lists are plain rows with a line above each, not grids of cards with icon squares.
 - Phone screenshots stand straight.
 
+## Homepage (December 2026, "Golden Hour")
+- Layout lives in `public/home.css` (all classes start with `gh-`); photos are in `public/assets/home/` at two widths each.
+- Family photos run edge to edge. Text goes on the dark or empty side, never over a face. On phones the photo sits above the words.
+- Every app screen shown carries a "Sample view" label and uses the sample family (Alex, Maria, Leo, Sofia).
+- Pricing and feature lists are open columns with rules, no boxed cards.
+- Wall screen prices are list prices checked December 22, 2026 (myskylight.com, hearthdisplay.com). Re-check them, and the month in the note, before changing that table.
+
 ## Keeping screenshots and share images current
 - `npm run screenshots` re-shoots the app screens on the site (English and Spanish) from the sample family.
 - `npm run og` remakes the guide link-preview images. `og.jpg` is a screenshot of the homepage at 1200 x 630.

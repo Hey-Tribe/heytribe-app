@@ -435,3 +435,65 @@ test("daily-metrics cron runs both metrics and expired deletion purge", async ()
   assert.ok(called.some(u => u.includes("cron_purge_expired_deletions")));
   delete process.env.CRON_SECRET;
 });
+
+/* ---------- email templates: Hey Tribe v2 Final (all 13 Resend + 6 Auth) ---------- */
+test("email templates: all 13 Resend and 6 Supabase Auth v2 templates render with assets and zero em/en dashes", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { T, AUTH, renderUptimeAlert, renderInboundForward } = await import("../src/lib/api/_email.js");
+  const assetDir = path.resolve(import.meta.dirname, "../public/email-assets");
+
+  const samples = [
+    ["welcome", T.welcome({ tribe: "The Shissions", code: "HT4291" })],
+    ["joinRequest", T.joinRequest({ who: "Jordan", tribe: "The Shissions" })],
+    ["approved", T.approved({ tribe: "The Shissions", role: "parent" })],
+    ["trialEnding", T.trialEnding({ tribe: "The Shissions", ends: "2026-12-30T12:00:00Z" })],
+    ["premiumStarted", T.premiumStarted({ tribe: "The Shissions", period_end: "2027-01-23T12:00:00Z" })],
+    ["paymentProblem", T.paymentProblem({ tribe: "The Shissions" })],
+    ["premiumCanceled", T.premiumCanceled({ tribe: "The Shissions" })],
+    ["deletion", T.deletion({ kind: "family", tribe: "The Shissions" })],
+    ["supportReceipt", T.supportReceipt({ number: 42, name: "Austin", subject: "Calendar sync" })],
+    ["supportReply", T.supportReply({ number: 42, name: "Austin", subject: "Calendar sync", body: "Fixed it for you.", source: "app" })],
+    ["teamAlert", T.teamAlert({ number: 42, name: "Austin", email: "austin@example.com", subject: "Calendar sync", body: "Need help", source: "website" })],
+  ];
+
+  for (const [name, mail] of samples) {
+    assert.ok(mail.subject && mail.html && mail.text, `${name} has subject, html, and text`);
+    assert.doesNotMatch(mail.html, /\{\{[^}]+\}\}/, `${name} has no unresolved placeholders`);
+    assert.doesNotMatch(mail.html, /[\u2013\u2014]/, `${name} has no em/en dashes`);
+    assert.doesNotMatch(mail.text, /[\u2013\u2014]/, `${name} text has no em/en dashes`);
+    const assetMatches = [...mail.html.matchAll(/https:\/\/www\.heytribe\.app\/email-assets\/([a-z0-9._-]+\.png)/g)];
+    assert.ok(assetMatches.length > 0, `${name} references hosted email-assets PNG`);
+    for (const m of assetMatches) {
+      assert.ok(fs.existsSync(path.join(assetDir, m[1])), `asset ${m[1]} exists in public/email-assets`);
+    }
+  }
+
+  const uptimeHtml = renderUptimeAlert({
+    state: "down",
+    subject: "HeyTribe is down: Web",
+    title: "Something is down",
+    lines: ["Web: HTTP 503"],
+    issueUrl: "https://github.com/Hey-Tribe/heytribe-app/issues/1",
+  });
+  assert.doesNotMatch(uptimeHtml, /\{\{[^}]+\}\}/);
+  assert.doesNotMatch(uptimeHtml, /[\u2013\u2014]/);
+
+  const forwardHtml = renderInboundForward({
+    originalSubject: "Question",
+    from: "Pat <pat@example.com>",
+    to: "hello@heytribe.app",
+    date: "2026-12-23T21:00:00Z",
+    originalBodyHtml: "<p>Hello</p>",
+  });
+  assert.doesNotMatch(forwardHtml, /\{\{[^}]+\}\}/);
+  assert.doesNotMatch(forwardHtml, /[\u2013\u2014]/);
+
+  for (const [name, fn] of Object.entries(AUTH)) {
+    const mail = fn();
+    assert.ok(mail.subject && mail.html, `AUTH.${name} has subject and html`);
+    assert.ok(Buffer.byteLength(mail.html, "utf8") < 25000, `AUTH.${name} is under 25 KB`);
+    assert.doesNotMatch(mail.html, /[\u2013\u2014]/, `AUTH.${name} has no em/en dashes`);
+    assert.match(mail.html, /\{\{\s*\.(ConfirmationURL|Token)\s*\}\}/, `AUTH.${name} preserves Go template variable`);
+  }
+});

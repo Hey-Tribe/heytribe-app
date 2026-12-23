@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(70);
+select plan(71);
 
 -- Two people, each with their own family; plus a third who asked to join family A and is still pending.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -138,8 +138,8 @@ select throws_ok($$ update app_versions set min_version = '9.9.9' $$, '42501', n
 select ok(not has_table_privilege('anon', 'public.terms_acceptances', 'select'), 'visitors cannot read terms records');
 select throws_ok($$ select apple_revoke_pending('wrong') $$, '42501', null, 'apple_revoke_pending refuses a wrong secret');
 select throws_ok($$ select apple_event('wrong', 'x', 'account-delete', null) $$, '42501', null, 'apple_event refuses a wrong secret');
-select throws_ok($ select email_stops_list(null) $, '42501', null, 'email_stops_list refuses no secret');
-select throws_ok($ select cron_purge_expired_deletions('wrong') $, '42501', null, 'cron_purge_expired_deletions refuses a wrong secret');
+select throws_ok($$ select email_stops_list(null) $$, '42501', null, 'email_stops_list refuses no secret');
+select throws_ok($$ select cron_purge_expired_deletions('wrong') $$, '42501', null, 'cron_purge_expired_deletions refuses a wrong secret');
 reset role;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select lives_ok($$ insert into terms_acceptances(terms_version, privacy_version, source) values ('2026-11-06', '2026-11-06', 'sign_up') $$, 'Ana can record that she agreed');

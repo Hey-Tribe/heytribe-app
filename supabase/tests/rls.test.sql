@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(71);
+select plan(73);
 
 -- Two people, each with their own family; plus a third who asked to join family A and is still pending.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -114,6 +114,15 @@ select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') 
                           'calendar_feed', 'can_read', 'cron_daily_metrics', 'cron_purge_expired_deletions', 'email_done', 'google_sync', 'email_feed', 'email_stops_list',
                           'is_admin', 'is_member', 'reminder_done', 'reminder_feed', 'sitter_sheet')),
   '{}'::text[], 'no unreviewed full-rights function is open to signed-out visitors');
+-- The secret-taking server functions are closed to signed-out visitors and signed-in users (server uses the secret key).
+select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and pg_get_function_identity_arguments(p.oid) like '%p_secret%'
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
+  '{}'::text[], 'secret-taking server functions are closed to anon and authenticated');
+select is((select count(*)::int from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and pg_get_function_identity_arguments(p.oid) like '%p_secret%'
+    and not has_function_privilege('service_role', p.oid, 'execute')),
+  0, 'the server (service role) can still call every secret-taking function');
 -- Every admin function a signed-in user can call must check the caller itself: is_admin(), or a role check through
 -- private.admin_require_role(). admin_whoami is open on purpose: it only answers whether the caller is an admin.
 select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p

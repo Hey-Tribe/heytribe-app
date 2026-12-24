@@ -436,6 +436,48 @@ test("daily-metrics cron runs both metrics and expired deletion purge", async ()
   delete process.env.CRON_SECRET;
 });
 
+test("daily-metrics cron reports a failed deletion purge instead of answering 200", async () => {
+  process.env.CRON_SECRET = "test-cron-secret-1234567890";
+  const { default: h } = await import("../src/pages/api/cron/daily-metrics.js");
+  const errs = []; const oldErr = console.error; console.error = (...a) => errs.push(a.join(" "));
+  try {
+    for (const purgeReply of [() => new Response('{"code":"23502","message":"null value in column \"user_id\""}', { status: 400 }), () => { throw new Error("network down"); }]) {
+      const r = resMock();
+      await withFetch(async (url) => {
+        if (String(url).includes("cron_daily_metrics")) return new Response("3", { status: 200 });
+        if (String(url).includes("cron_purge_expired_deletions")) return purgeReply();
+        return new Response("{}", { status: 200 });
+      }, () => h({ method: "GET", headers: { authorization: "Bearer test-cron-secret-1234567890" }, query: {} }, r));
+      assert.equal(r.code, 500, "a failed purge must not look like a healthy run");
+    }
+  } finally { console.error = oldErr; }
+  assert.ok(errs.filter(e => e.startsWith("[daily-metrics] deletion purge failed")).length >= 2);
+  delete process.env.CRON_SECRET;
+});
+
+test("CSP allows PostHog config and assets, and extensionless marketing pages redirect to .html", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const cfg = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const csp = cfg.headers.flatMap(h => h.headers).find(h => h.key === "Content-Security-Policy").value;
+  const directive = name => csp.split(";").map(d => d.trim()).find(d => d.startsWith(name + " "));
+  assert.match(directive("connect-src"), /https:\/\/us-assets\.i\.posthog\.com/);
+  assert.match(directive("connect-src"), /https:\/\/us\.i\.posthog\.com/);
+  assert.match(directive("script-src"), /https:\/\/us-assets\.i\.posthog\.com/);
+  const nextCfg = readFileSync(new URL("../next.config.mjs", import.meta.url), "utf8");
+  const pages = lang => readdirSync(new URL(lang === "es" ? "../content/es/" : "../content/", import.meta.url))
+    .filter(f => f.endsWith(".html") && f !== "index.html" && f !== "404.html").map(f => f.slice(0, -5)).sort();
+  for (const [prefix, lang] of [["/:page(", "en"], ["/es/:page(", "es"]]) {
+    const want = pages(lang);
+    const rule = cfg.redirects.find(r => r.source.startsWith(prefix) && r.destination === (lang === "es" ? "/es/:page.html" : "/:page.html"));
+    assert.ok(rule && rule.permanent, prefix + " redirect exists");
+    const listed = rule.source.slice(prefix.length, -1).split("|").sort();
+    assert.deepEqual(listed, want, prefix + " lists every marketing page (add new pages here too)");
+    for (const p of ["app", "admin", "sitter", "api"]) assert.ok(!listed.includes(p));
+    assert.ok(nextCfg.includes(JSON.stringify(rule.source)), prefix + " redirect is also in next.config.mjs");
+  }
+  for (const p of ["privacy", "terms", "pricing"]) assert.ok(pages("en").includes(p));
+});
+
 /* ---------- email templates: Hey Tribe v2 Final (all 13 Resend + 6 Auth) ---------- */
 test("email templates: all 13 Resend and 6 Supabase Auth v2 templates render with assets and zero em/en dashes", async () => {
   const fs = await import("node:fs");

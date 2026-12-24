@@ -3,6 +3,8 @@ import { cronAllowed } from "../../../lib/api/_cron.js";
 import { sbServerHeaders as sbHeaders, sbUrl } from "../../../lib/api/_sb.js";
 // Daily numbers for the Squared Away Labs dashboard (app_daily_metrics), recomputed for the last 3 days.
 // Vercel Cron calls this at 01:30 UTC with the CRON_SECRET bearer.
+// It also runs the 30-day deletion purge. A failed purge is reported (Sentry + a non-200 answer) so it can't
+// hide behind a 200 the way it did before; the daily numbers are still written first.
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
@@ -14,6 +16,7 @@ async function handler(req, res) {
   if (!r.ok) throw new Error("cron_daily_metrics " + r.status + " " + (await r.text()).slice(0, 200));
   const rows = await r.json();
   let purged = 0;
+  let purgeError = null;
   try {
     const pr = await fetch(`${sbUrl()}/rest/v1/rpc/cron_purge_expired_deletions`, {
       method: "POST",
@@ -21,7 +24,14 @@ async function handler(req, res) {
       body: JSON.stringify({ p_secret: process.env.CRON_SECRET })
     });
     if (pr.ok) purged = await pr.json();
-  } catch {}
+    else purgeError = "cron_purge_expired_deletions " + pr.status + " " + (await pr.text()).slice(0, 200);
+  } catch (err) {
+    purgeError = "cron_purge_expired_deletions " + (err && err.message ? err.message : String(err));
+  }
+  if (purgeError) {
+    console.error("[daily-metrics] deletion purge failed:", purgeError);
+    throw new Error("deletion purge failed: " + purgeError);
+  }
   res.status(200).json({ ok: true, rows, purged });
 }
 export default watch(handler);

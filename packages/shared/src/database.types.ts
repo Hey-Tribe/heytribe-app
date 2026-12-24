@@ -145,14 +145,14 @@ isOneToOne: true
                   ]
                 },"deletion_requests": {
                   Row: {
-                    "apple_revoke_error": string | null,"apple_revoked_at": string | null,"done_at": string | null,"email": string | null,"id": number,"kind": string,"requested_at": string,"tribes": (string)[],"user_id": string
+                    "apple_revoke_error": string | null,"apple_revoked_at": string | null,"done_at": string | null,"email": string | null,"id": number,"kind": string,"requested_at": string,"tribes": (string)[],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id": string
+                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
                   }
                   Update: {
-                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string
+                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
                   }
                   Relationships: [
                     

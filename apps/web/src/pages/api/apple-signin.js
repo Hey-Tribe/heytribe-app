@@ -1,6 +1,6 @@
 import { watch } from "../../lib/api/_watch.js";
 import { AppleSigninBody } from "../../lib/schemas.js";
-import { sbHeaders, sbKey, sbUrl } from "../../lib/api/_sb.js";
+import { sbHeaders, sbServerHeaders, sbKey, sbUrl } from "../../lib/api/_sb.js";
 import { verifyNotification, exchangeCode, appleSigninReady, IOS_ID } from "../../lib/api/_applesignin.js";
 // Sign in with Apple, two jobs at one address:
 // 1. Apple's server-to-server notifications. Set https://www.heytribe.app/api/apple-signin in the Apple Developer
@@ -10,7 +10,8 @@ import { verifyNotification, exchangeCode, appleSigninReady, IOS_ID } from "../.
 //    the one-time code for Apple's refresh token and keeps it, so the account can be revoked at Apple when deleted.
 
 async function rpc(name, body, auth) {
-  const headers = { ...sbHeaders(), "content-type": "application/json" };
+  // Calls made as the signed-in person keep the publishable key; server-only calls (apple_event) use the secret key when set.
+  const headers = { ...(auth ? sbHeaders() : sbServerHeaders()), "content-type": "application/json" };
   if (auth) headers.authorization = auth;
   const r = await fetch(`${sbUrl()}/rest/v1/rpc/${name}`, { method: "POST", headers, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(name + " " + r.status);

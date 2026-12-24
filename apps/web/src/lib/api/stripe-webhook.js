@@ -5,7 +5,7 @@ import { StripeEvent } from "../schemas.js";
 // Point a Stripe webhook at https://www.heytribe.app/api/stripe-webhook with these events:
 //   checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted
 // Needs: STRIPE_WEBHOOK_SECRET (whsec_...), BILLING_SYNC_SECRET, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
-import { sbHeaders, sbUrl } from "./_sb.js";
+import { sbServerHeaders as sbHeaders, sbUrl } from "./_sb.js";
 import crypto from "node:crypto";
 
 function verify(raw, header, secret) {

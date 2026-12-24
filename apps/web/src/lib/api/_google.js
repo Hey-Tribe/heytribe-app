@@ -3,7 +3,7 @@
 // Needs GOOGLE_PLAY_SERVICE_ACCOUNT (the service account's JSON key, with access to the app in Play Console)
 // and BILLING_SYNC_SECRET. Optional: GOOGLE_PLAY_PACKAGE (default app.heytribe.android).
 import crypto from "node:crypto";
-import { sbUrl, sbHeaders } from "./_sb.js";
+import { sbUrl, sbServerHeaders as sbHeaders } from "./_sb.js";
 import { ANDROID_PACKAGE } from "@heytribe/shared/constants";
 
 export const PACKAGE = () => process.env.GOOGLE_PLAY_PACKAGE || ANDROID_PACKAGE;

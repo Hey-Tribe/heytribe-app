@@ -4,7 +4,7 @@ import { cronAllowed } from "../../lib/api/_cron.js";
 // Phone reminders (web push). Vercel Cron calls this every 5 minutes with the CRON_SECRET bearer (see vercel.json).
 // Sends: plans 30 min before (all-day plans at 7:30am), medicine at dose time, bills on the due day and 3 days before (9am),
 // school forms the evening before they're due (6pm), and countdowns on the big day (8am). Each reminder is sent once.
-import { sbHeaders, sbUrl } from "../../lib/api/_sb.js";
+import { sbServerHeaders as sbHeaders, sbUrl } from "../../lib/api/_sb.js";
 import webpush from "web-push";
 import { sendQueued } from "../../lib/api/_email.js";
 import { apnsReady, apnsClient } from "../../lib/api/_apns.js";

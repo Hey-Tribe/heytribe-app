@@ -612,7 +612,13 @@ export default function Admin() {
       const CFG = window.HEYTRIBE || {};
       sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey || CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce", storageKey: "ht-admin-auth" } });
       sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") setPhase({ k: "newpw" }); else if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") boot(); });
-      boot();
+      if (location.hash.startsWith("#sso=")) {
+        const token_hash = decodeURIComponent(location.hash.slice(5));
+        history.replaceState(null, "", location.pathname + location.search);
+        sb.auth.verifyOtp({ token_hash, type: "magiclink" }).finally(() => boot());
+      } else {
+        boot();
+      }
     };
     if (window.supabase && window.HEYTRIBE) start(); else addEventListener("load", start, { once: true });
     const onInstall = e => { e.preventDefault(); INSTALL_EVT = e; bumpN(n => n + 1); };

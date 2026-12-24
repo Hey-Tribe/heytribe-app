@@ -611,7 +611,7 @@ export default function Admin() {
     const start = () => {
       const CFG = window.HEYTRIBE || {};
       sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey || CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce", storageKey: "ht-admin-auth" } });
-      sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") setPhase({ k: "newpw" }); else if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") boot(); });
+      sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") setPhase({ k: "newpw" }); else if (ev === "SIGNED_OUT") { window.dispatchEvent(new Event("sal-hub:session-expired")); boot(); } else if (ev === "SIGNED_IN") boot(); });
       if (location.hash.startsWith("#sso=")) {
         const token_hash = decodeURIComponent(location.hash.slice(5));
         history.replaceState(null, "", location.pathname + location.search);

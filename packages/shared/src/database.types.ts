@@ -321,6 +321,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"sal_hub_announcements": {
+                  Row: {
+                    "active": boolean,"body": string,"created_at": string,"id": string,"level": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"body"?: string,"created_at"?: string,"id"?: string,"level"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"body"?: string,"created_at"?: string,"id"?: string,"level"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"saved_replies": {
                   Row: {
                     "body": string,"created_at": string,"id": number,"title": string
@@ -460,7 +474,15 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "sal_admin_alerts": {
+                  Row: {
+                    "created_at": string | null,"detail": string | null,"id": string | null,"kind": string | null,"path": string | null,"severity": string | null,"status": string | null,"title": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
             "admin_activation":
@@ -655,6 +677,9 @@ isOneToOne: false
                            },
 "request_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"sal_admin_summary":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "set_me":
 { Args: { "p_code": string,"p_member": string }; Returns: undefined

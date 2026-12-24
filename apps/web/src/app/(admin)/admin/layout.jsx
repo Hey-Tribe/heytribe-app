@@ -1,5 +1,6 @@
 // The team dashboard at /admin (and at the root of admin.heytribe.app, see src/middleware.js).
 import "../../../admin/admin.css";
+import SalHubBridge from "../../../admin/SalHubBridge";
 
 export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#F6F8F6" };
 export const metadata = { title: "HeyTribe Admin", robots: { index: false, follow: false }, manifest: "/admin/manifest.webmanifest", icons: { icon: { url: "/favicon.svg", type: "image/svg+xml" }, apple: "/admin/icons/apple-touch-icon.png" } };
@@ -16,7 +17,7 @@ export default function AdminLayout({ children }) {
         <script src="/app/config.js" defer />
         <script src="/t.js" defer />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning><SalHubBridge />{children}</body>
     </html>
   );
 }

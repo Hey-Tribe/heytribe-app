@@ -169,7 +169,8 @@ select is(apple_token_save('ben-apple-refresh-token'), true, 'Ben''s Apple token
 select throws_ok($$ select * from private.apple_tokens $$, '42501', null, 'nobody signed in can read Apple tokens');
 select lives_ok($$ select request_account_deletion() $$, 'Ben deletes his account');
 reset role;
-select pg_temp.as_anon();
+-- The server calls these with the Supabase secret key (service role), not as a signed-out visitor.
+set local role service_role;
 select is((select count(*)::int from apple_revoke_pending('test-cron-secret')), 1, 'the server finds Ben''s token to revoke');
 select lives_ok($$ select apple_revoke_done('test-cron-secret', '22222222-2222-2222-2222-222222222222', null) $$, 'the server records the revoke');
 select is((select count(*)::int from apple_revoke_pending('test-cron-secret')), 0, 'nothing left to revoke');

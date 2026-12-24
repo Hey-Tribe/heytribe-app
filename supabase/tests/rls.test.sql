@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(71);
+select plan(73);
 
 -- Two people, each with their own family; plus a third who asked to join family A and is still pending.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -114,6 +114,15 @@ select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') 
                           'calendar_feed', 'can_read', 'cron_daily_metrics', 'cron_purge_expired_deletions', 'email_done', 'google_sync', 'email_feed', 'email_stops_list',
                           'is_admin', 'is_member', 'reminder_done', 'reminder_feed', 'sitter_sheet')),
   '{}'::text[], 'no unreviewed full-rights function is open to signed-out visitors');
+-- The secret-taking server functions are closed to signed-out visitors and signed-in users (server uses the secret key).
+select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and pg_get_function_identity_arguments(p.oid) like '%p_secret%'
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
+  '{}'::text[], 'secret-taking server functions are closed to anon and authenticated');
+select is((select count(*)::int from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and pg_get_function_identity_arguments(p.oid) like '%p_secret%'
+    and not has_function_privilege('service_role', p.oid, 'execute')),
+  0, 'the server (service role) can still call every secret-taking function');
 -- Every admin function a signed-in user can call must check the caller itself: is_admin(), or a role check through
 -- private.admin_require_role(). admin_whoami is open on purpose: it only answers whether the caller is an admin.
 select is((select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p
@@ -160,7 +169,8 @@ select is(apple_token_save('ben-apple-refresh-token'), true, 'Ben''s Apple token
 select throws_ok($$ select * from private.apple_tokens $$, '42501', null, 'nobody signed in can read Apple tokens');
 select lives_ok($$ select request_account_deletion() $$, 'Ben deletes his account');
 reset role;
-select pg_temp.as_anon();
+-- The server calls these with the Supabase secret key (service role), not as a signed-out visitor.
+set local role service_role;
 select is((select count(*)::int from apple_revoke_pending('test-cron-secret')), 1, 'the server finds Ben''s token to revoke');
 select lives_ok($$ select apple_revoke_done('test-cron-secret', '22222222-2222-2222-2222-222222222222', null) $$, 'the server records the revoke');
 select is((select count(*)::int from apple_revoke_pending('test-cron-secret')), 0, 'nothing left to revoke');

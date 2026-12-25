@@ -539,3 +539,86 @@ test("email templates: all 13 Resend and 6 Supabase Auth v2 templates render wit
     assert.match(mail.html, /\{\{\s*\.(ConfirmationURL|Token)\s*\}\}/, `AUTH.${name} preserves Go template variable`);
   }
 });
+
+/* ---------- RevenueCat webhook ---------- */
+const { default: rcWebhook } = await import("../src/pages/api/revenuecat-webhook.js");
+const { revenueCatInterval, mapRevenueCatStatus, extractTribeCode } = await import("../src/lib/api/revenuecat-webhook.js");
+
+test("revenuecat helpers map status, interval, and tribe code", () => {
+  assert.equal(mapRevenueCatStatus("INITIAL_PURCHASE"), "active");
+  assert.equal(mapRevenueCatStatus("RENEWAL"), "active");
+  assert.equal(mapRevenueCatStatus("BILLING_ISSUE"), "past_due");
+  assert.equal(mapRevenueCatStatus("EXPIRATION"), "canceled");
+  assert.equal(revenueCatInterval("app.heytribe.premium.yearly"), "year");
+  assert.equal(revenueCatInterval("heytribe_premium_monthly"), "month");
+  assert.equal(extractTribeCode({ subscriber_attributes: { tribe_code: { value: "abc123" } } }), "ABC123");
+  assert.equal(extractTribeCode({ app_user_id: "tribe:fam99" }), "FAM99");
+});
+
+test("revenuecat webhook rejects missing or wrong auth token", async () => {
+  process.env.REVENUECAT_WEBHOOK_SECRET = "rc-secret-test-value-123456";
+  process.env.BILLING_SYNC_SECRET = "billing-sync-secret-123456";
+  const r = resMock();
+  await rcWebhook({ method: "POST", headers: { authorization: "Bearer wrong-token" }, body: { event: { type: "TEST" } } }, r);
+  assert.equal(r.code, 401);
+  delete process.env.REVENUECAT_WEBHOOK_SECRET;
+  delete process.env.BILLING_SYNC_SECRET;
+});
+
+test("revenuecat webhook syncs INITIAL_PURCHASE and EXPIRATION to billing_sync", async () => {
+  process.env.REVENUECAT_WEBHOOK_SECRET = "rc-secret-test-value-123456";
+  process.env.BILLING_SYNC_SECRET = "billing-sync-secret-123456";
+  const calls = [];
+  await withFetch(async (url, init) => {
+    calls.push({ url: String(url), body: init && init.body ? JSON.parse(init.body) : null });
+    return new Response("{}", { status: 200 });
+  }, async () => {
+    const r1 = resMock();
+    await rcWebhook({
+      method: "POST",
+      headers: { authorization: "Bearer rc-secret-test-value-123456" },
+      body: {
+        event: {
+          type: "INITIAL_PURCHASE",
+          app_user_id: "user_42",
+          product_id: "app.heytribe.premium.yearly",
+          store: "PLAY_STORE",
+          original_transaction_id: "gpa_123",
+          expiration_at_ms: 1800000000000,
+          event_timestamp_ms: 1790000000000,
+          subscriber_attributes: { tribe_code: { value: "FAM42" } },
+        },
+      },
+    }, r1);
+    assert.equal(r1.code, 200);
+    assert.equal(r1.body.status, "active");
+
+    const r2 = resMock();
+    await rcWebhook({
+      method: "POST",
+      headers: { authorization: "Bearer rc-secret-test-value-123456" },
+      body: {
+        event: {
+          type: "EXPIRATION",
+          app_user_id: "tribe:FAM42",
+          product_id: "app.heytribe.premium.monthly",
+          store: "APP_STORE",
+          original_transaction_id: "orig_999",
+          event_timestamp_ms: 1800000005000,
+        },
+      },
+    }, r2);
+    assert.equal(r2.code, 200);
+    assert.equal(r2.body.status, "canceled");
+  });
+  const syncs = calls.filter(c => c.url.includes("rpc/billing_sync"));
+  assert.equal(syncs.length, 2);
+  assert.equal(syncs[0].body.p_code, "FAM42");
+  assert.equal(syncs[0].body.p_status, "active");
+  assert.equal(syncs[0].body.p_interval, "year");
+  assert.equal(syncs[1].body.p_code, "FAM42");
+  assert.equal(syncs[1].body.p_status, "canceled");
+  assert.equal(syncs[1].body.p_interval, "month");
+  delete process.env.REVENUECAT_WEBHOOK_SECRET;
+  delete process.env.BILLING_SYNC_SECRET;
+});

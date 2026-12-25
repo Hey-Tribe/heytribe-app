@@ -29,6 +29,7 @@ export const ServerEnv = z.object({
   SITE_URL: optional(z.string().url()),
   GOOGLE_PLAY_SERVICE_ACCOUNT: optional(z.string().includes("private_key")),
   GOOGLE_RTDN_SECRET: optional(z.string().min(16)),
+  REVENUECAT_WEBHOOK_SECRET: optional(z.string().min(16)),
   EXPO_ACCESS_TOKEN: optional(z.string().min(20)),
   MIN_SUPPORTED_APP_VERSION: optional(z.string().regex(/^\d{1,3}(\.\d{1,3}){0,2}$/))
 });

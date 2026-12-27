@@ -100,10 +100,10 @@ Every Vercel deployment is tied to a commit. To find what's live: Vercel › Dep
 
 ## 8. Monitoring
 
-- **Uptime:** GitHub › Actions › "Uptime" (`.github/workflows/uptime.yml`, checks in `tools/uptime-check.mjs`) runs every 5 minutes. It checks the marketing site, the app, `/api/health` (server and database), help and contact pages, the sitter page, admin and both app-link files. Each check gets a second try before it counts as down.
+- **Uptime:** GitHub › Actions › "Uptime" (`.github/workflows/uptime.yml`, checks in `apps/web/tools/uptime-check.mjs`) runs every 5 minutes. It checks the marketing site, the app, `/api/health` (server and database), help and contact pages, the sitter page, admin and both app-link files. Each check gets a second try before it counts as down.
   - When something is down it opens a GitHub issue labeled "outage" (GitHub emails people watching the repo) and closes it when everything is back.
   - Email alerts: the workflow asks `/api/uptime-alert` to email the admins through Resend (the key already in Vercel). The server re-checks before emailing and only emails for a fresh outage issue. Recipients: Vercel env `ALERT_EMAIL` (comma-separated), default admin@kopimorehospitalitygroup.com and admin@kopimore.com. If Vercel itself is down, only the GitHub issue goes out, so keep GitHub notifications on for the repo.
-  - Run `node tools/uptime-check.mjs` to check everything by hand.
+  - Run `node apps/web/tools/uptime-check.mjs` to check everything by hand.
   - GitHub pauses scheduled jobs in a repo with no commits for 60 days. If that happens, re-enable "Uptime" in Actions.
 - **Browser errors:** collected in `client_errors` and shown in the admin dashboard › Errors.
 - **Server errors:** Vercel › Logs (functions) and Supabase › Logs.

@@ -104,9 +104,9 @@ test("Hey Tribe AI needs a login and a family, and respects the free limit", asy
 });
 test("billing reports whether checkout and the yearly plan are on", async () => {
   const { default: h } = await import("../src/pages/api/billing.js");
-  let r = resMock(); await h({ method: "GET", headers: {} }, r); assert.deepEqual(r.body, { enabled: false, yearly: false });
+  let r = resMock(); await h({ method: "GET", headers: {} }, r); assert.deepEqual(r.body, { enabled: false, yearly: false, mode: null });
   Object.assign(process.env, { STRIPE_SECRET_KEY: "sk", STRIPE_PRICE_ID: "p", STRIPE_PRICE_ID_YEARLY: "py" });
-  r = resMock(); await h({ method: "GET", headers: {} }, r); assert.deepEqual(r.body, { enabled: true, yearly: true });
+  r = resMock(); await h({ method: "GET", headers: {} }, r); assert.deepEqual(r.body, { enabled: true, yearly: true, mode: null });
   r = resMock(); await h({ method: "POST", headers: {}, body: { action: "checkout", code: "ABC123" } }, r); assert.equal(r.code, 400, "no login");
   for (const k of ["STRIPE_SECRET_KEY", "STRIPE_PRICE_ID", "STRIPE_PRICE_ID_YEARLY"]) delete process.env[k];
 });

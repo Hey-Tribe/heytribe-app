@@ -25,7 +25,11 @@ async function handler(req, res) {
   const enabled = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID);
   res.setHeader("cache-control", "no-store");
   const yearlyPrice = process.env.STRIPE_PRICE_ID_YEARLY || "";
-  if (req.method === "GET") return res.status(200).json({ enabled, yearly: enabled && !!yearlyPrice });
+  if (req.method === "GET") {
+      const key = process.env.STRIPE_SECRET_KEY || "";
+      const mode = /^(sk|rk)_live_/.test(key) ? "live" : /^(sk|rk)_test_/.test(key) ? "test" : null;
+      return res.status(200).json({ enabled, yearly: enabled && !!yearlyPrice, mode });
+    }
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   if (!enabled) return res.status(503).json({ error: "Premium checkout opens soon." });
 

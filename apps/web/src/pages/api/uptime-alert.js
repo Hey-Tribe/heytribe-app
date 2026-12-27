@@ -11,7 +11,7 @@ import { send, renderUptimeAlert } from "../../lib/api/_email.js";
 import { checks, check } from "../../lib/api/_uptime.js";
 
 export const config = { maxDuration: 60 };
-const REPO = "Hey-Tribe/app";
+const REPO = "Hey-Tribe/heytribe-app";
 const TO = () => (process.env.ALERT_EMAIL || "admin@kopimorehospitalitygroup.com,admin@kopimore.com").split(",").map(s => s.trim()).filter(Boolean);
 const sent = new Set();
 

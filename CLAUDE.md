@@ -23,7 +23,7 @@ documents and a sitter sheet, on the web and the phone. B2C, free with a paid Pr
 - **GitHub:** `Hey-Tribe/heytribe-app`
 - **Supabase project:** `ayafbypcbsfmqckuwqom`. Never point this app at any other project.
 - **Email from:** hello@heytribe.app (Resend; DKIM, SPF and DMARC records are in place)
-- **Stripe account:** Hey Tribe (test mode; `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_YEARLY` on the `heytribe` project)
+- **Stripe account:** Hey Tribe production uses live mode on Squared Away Labs LLC (verified Dec 27, 2026; `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_YEARLY` on the `heytribe` project). `GET https://app.heytribe.app/api/billing` reports the current mode. Use test mode for development and testing.
 - **RevenueCat project:** none. iPhone and Android purchases go straight through StoreKit (`apple_sync`) and Google Play Billing (`google_sync`); all three paths write `subscriptions`
 - **PostHog `app` value:** `hey-tribe`
 - **Supabase plan:** Free (not confirmed from here). **Backups:** backup workflow (`.github/workflows/backup.yml`, daily, restores into a fresh database and compares row counts). **Last test restore:** never (the workflow is waiting on its two secrets)

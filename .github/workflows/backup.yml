@@ -27,6 +27,10 @@ concurrency:
   group: backup
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -59,7 +63,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dump
-          docker pull -q "$PG_IMAGE" > /dev/null
+          pulled=0
+          for attempt in 1 2 3; do
+            if docker pull -q "$PG_IMAGE" > /dev/null; then pulled=1; break; fi
+            echo "::warning::Could not pull $PG_IMAGE (attempt $attempt of 3)."
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+          if [ "$pulled" -eq 0 ]; then
+            echo "::warning::Falling back to Docker Hub for the PostgreSQL image."
+            docker pull -q docker.io/library/postgres:17 > /dev/null
+            docker tag docker.io/library/postgres:17 "$PG_IMAGE"
+          fi
           # The address goes in through the environment, so it is never printed.
           dump() { docker run --rm --network host -e DB_URL "$PG_IMAGE" sh -c 'exec pg_dump -d "$DB_URL" --quote-all-identifiers "$@"' sh "$@"; }
 
@@ -119,7 +133,14 @@ jobs:
         run: |
           mkdir restore && cd restore
           supabase init --force > /dev/null
-          supabase db start
+          started=0
+          for attempt in 1 2 3; do
+            if supabase db start; then started=1; break; fi
+            echo "::warning::Could not start the local restore database (attempt $attempt of 3)."
+            supabase stop --no-backup || true
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 10)); fi
+          done
+          [ "$started" -eq 1 ] || { echo "::error::Local restore database did not start."; exit 1; }
           LOCAL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
           psql "$LOCAL" --single-transaction -v ON_ERROR_STOP=1 \
             -f ../dump/roles.sql \
@@ -150,3 +171,16 @@ jobs:
           name: Hey Tribe-db-${{ github.run_id }}
           path: backup.tar.gz.gpg
           retention-days: 90
+
+      - name: Open an issue if the backup failed
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.create({
+              owner, repo,
+              title: "Daily database backup failed",
+              body: `The daily database backup or restore verification failed. Check the workflow run: ${run}`
+            });

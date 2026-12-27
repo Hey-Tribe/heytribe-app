@@ -256,6 +256,27 @@
       "source": "/",
       "has": [
         {
+          "type": "host",
+          "value": "app.heytribe.app"
+        }
+      ],
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/support",
+      "destination": "/help.html",
+      "permanent": false
+    },
+    {
+      "source": "/es/support",
+      "destination": "/es/help.html",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
           "type": "query",
           "key": "lang",
           "value": "es"

@@ -395,3 +395,14 @@ h1.title em{color:inherit;font-style:normal}
 .hand{display:inline-block}
 .hand::first-letter{text-transform:uppercase}
 @font-face{font-family:'HT Logo';src:url(/assets/fonts/fredoka-logo.woff2) format('woff2');font-weight:600;font-display:swap}.ht-word{font-family:'HT Logo','Fredoka',system-ui,sans-serif;font-weight:600;letter-spacing:-.01em}
+
+/* Dark mode: keep the selected sidebar item and completed checklist items readable. */
+:root[data-theme="dark"] .side-i.on,
+:root[data-theme="dark"] .side-i.on:hover,
+:root[data-theme="dark"] .side-i.on:focus-visible{background:#2B3F39;color:#F2F6F3;box-shadow:inset 3px 0 0 #93C2AD}
+:root[data-theme="dark"] .side-i.on span,
+:root[data-theme="dark"] .side-i.on svg{color:inherit}
+:root[data-theme="dark"] .setup-s.done .t,
+:root[data-theme="dark"] .gp-li.done .grow,
+:root[data-theme="dark"] .bigstep.on .txt{color:#C2CCCF}
+:root[data-theme="dark"] .setup-s.done .bx{color:#151B1F}

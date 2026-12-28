@@ -1,5 +1,5 @@
 import { watch } from "../../../lib/api/_watch.js";
-import { adminLog, adminRpc, authAdmin, requireAdmin } from "../../../lib/api/_admin.js";
+import { adminRpc, authAdmin, requireAdmin } from "../../../lib/api/_admin.js";
 
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
@@ -17,7 +17,6 @@ async function handler(req, res) {
     const opened = await authAdmin("users/" + encodeURIComponent(info.user_id), { method: "PUT", body: { ban_duration: "none" } });
     if (!opened.ok) return res.status(502).json({ error: "The deletion was kept, but sign in could not be opened again." });
   }
-  await adminLog(auth.token, "deletion.cancel", "deletion_request", String(id), { reason, after: { admin_started: !!info.admin_started } });
   return res.status(200).json({ ok: true, message: "Deletion canceled." });
 }
 

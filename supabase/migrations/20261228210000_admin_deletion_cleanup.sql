@@ -423,7 +423,7 @@ begin
     'is_admin', exists (select 1 from public.admin_emails a where lower(a.email) = lower(u.email)),
     'families', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'code', t.code, 'name', t.name, 'role', m.role, 'status', m.status, 'joined', m.joined_at
+        'code', t.code, 'name', t.name, 'role', m.role, 'status', m.status, 'joined', m.joined_at, 'removed_at', m.removed_at
       ) order by m.joined_at)
       from public.memberships m join public.tribes t on t.code = m.tribe_code
       where m.user_id = u.id

@@ -1,5 +1,5 @@
 import { watch } from "../../../lib/api/_watch.js";
-import { requireAdmin } from "../../../lib/api/_admin.js";
+import { requireAdmin, sbKey } from "../../../lib/api/_admin.js";
 import { sbUrl } from "../../../lib/api/_sb.js";
 
 async function handler(req, res) {
@@ -13,7 +13,7 @@ async function handler(req, res) {
   let health = { ok: false, database: false };
   try {
     const r = await fetch(`${sbUrl()}/rest/v1/tribes?select=code&code=eq.SAMPLE`, {
-      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "" },
+      headers: { apikey: sbKey() },
       signal: AbortSignal.timeout(5000)
     });
     health = { ok: r.ok, database: r.ok };
@@ -40,9 +40,10 @@ async function handler(req, res) {
       apple_signin: on("APPLE_SIGNIN_KEY_P8") && on("APPLE_SIGNIN_KEY_ID"),
       google_play: on("GOOGLE_PLAY_SERVICE_ACCOUNT"),
       revenuecat: on("REVENUECAT_WEBHOOK_SECRET"),
-      secret_key: !!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY),
-      backup_db: on("SUPABASE_DB_URL"),
-      backup_pass: on("BACKUP_PASSPHRASE")
+      secret_key: !!(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
+    },
+    backup: {
+      workflow: "https://github.com/Hey-Tribe/heytribe-app/actions/workflows/backup.yml"
     }
   });
 }

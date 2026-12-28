@@ -101,15 +101,19 @@ async function stopOrphanBilling() {
 async function handler(req, res) {
   if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
   try {
-    await runReminders(req, res);
-    await recordJob("reminders", true, null, { ok: true });
+    const result = await runReminders();
+    const mailFailed = !!(result.mail && result.mail.error);
+    const ok = !mailFailed;
+    await recordJob("reminders", ok, mailFailed ? result.mail.error : null, result);
+    if (!ok) return res.status(500).json({ error: "Reminder mail failed.", ...result });
+    return res.status(200).json({ ok: true, ...result });
   } catch (err) {
     await recordJob("reminders", false, err && err.message ? err.message : String(err));
     throw err;
   }
 }
 
-async function runReminders(req, res) {
+async function runReminders() {
   let mail = {};
   try { mail = await sendQueued(rpc, process.env.CRON_SECRET); } catch (e) { mail = { error: e.message }; }
   // stop Stripe billing for families that were deleted while Premium was still running
@@ -154,7 +158,7 @@ async function runReminders(req, res) {
   }));
   if (apns) apns.close();
   if (keys.length || dead.length) await rpc("reminder_done", { p_secret: process.env.CRON_SECRET, p_keys: keys, p_dead: dead });
-  res.status(200).json({ ok: true, sent: count, subs: (feed.subs || []).length, ...mail });
+  return { sent: count, subs: (feed.subs || []).length, mail, ...mail };
 }
 
 export default watch(handler);

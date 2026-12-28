@@ -1,14 +1,23 @@
 import { watch } from "../../../lib/api/_watch.js";
-import { adminLog, authAdmin, requireAdmin } from "../../../lib/api/_admin.js";
-import { sbUrl } from "../../../lib/api/_sb.js";
+import { adminLog, adminRpc, authAdmin, requireAdmin, sbKey, sbUrl } from "../../../lib/api/_admin.js";
 
 const ACTIONS = {
   reset_password: ["owner", "admin", "support"],
   confirm_email: ["owner", "admin", "support"],
-  block: ["owner", "admin", "support"],
-  unblock: ["owner", "admin", "support"],
+  block: ["owner", "admin"],
+  unblock: ["owner", "admin"],
   request_deletion: ["owner", "admin"]
 };
+
+async function targetIsAdmin(email) {
+  if (!email) return false;
+  const headers = (await import("../../../lib/api/_admin.js")).adminServerHeaders();
+  if (!headers) return false;
+  const r = await fetch(`${sbUrl()}/rest/v1/admin_emails?email=eq.${encodeURIComponent(email.toLowerCase())}&select=email`, { headers });
+  if (!r.ok) return false;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length > 0;
+}
 
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
@@ -33,7 +42,7 @@ async function handler(req, res) {
     if (!email) return res.status(400).json({ error: "This login has no email address." });
     const r = await fetch(`${sbUrl()}/auth/v1/recover`, {
       method: "POST",
-      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "", "content-type": "application/json" },
+      headers: { apikey: sbKey(), "content-type": "application/json" },
       body: JSON.stringify({ email })
     });
     if (!r.ok) return res.status(502).json({ error: "Could not send the reset email." });
@@ -46,6 +55,13 @@ async function handler(req, res) {
     if (!r.ok) return res.status(502).json({ error: "Could not confirm that email." });
     await adminLog(auth.token, "user.confirm_email", "person", userId, { reason, after: { email } });
     return res.status(200).json({ ok: true, message: "Email confirmed." });
+  }
+
+  if (action === "block" || action === "unblock" || action === "request_deletion") {
+    if (email && auth.me.email && email.toLowerCase() === String(auth.me.email).toLowerCase()) {
+      return res.status(400).json({ error: "You cannot do that to your own login." });
+    }
+    if (await targetIsAdmin(email)) return res.status(400).json({ error: "You cannot block or delete another admin." });
   }
 
   if (action === "block") {
@@ -65,10 +81,12 @@ async function handler(req, res) {
   if (action === "request_deletion") {
     const confirm = String(req.body?.confirm || "");
     if (confirm !== (email || userId)) return res.status(400).json({ error: "Type the email address to confirm deletion." });
-    const r = await authAdmin("users/" + encodeURIComponent(userId), { method: "PUT", body: { ban_duration: "876000h" } });
-    if (!r.ok) return res.status(502).json({ error: "Could not start deletion." });
-    await adminLog(auth.token, "user.request_deletion", "person", userId, { reason, after: { email } });
-    return res.status(200).json({ ok: true, message: "Sign in is blocked. Finish erasure from Support, deletion requests, after the 30 day hold or with Erase now." });
+    const started = await adminRpc(auth.token, "admin_request_account_deletion", { p_user: userId });
+    if (!started.ok) return res.status(400).json({ error: started.json?.message || started.text || "Could not start deletion." });
+    const banned = await authAdmin("users/" + encodeURIComponent(userId), { method: "PUT", body: { ban_duration: "876000h" } });
+    if (!banned.ok) return res.status(502).json({ error: "The deletion request was saved, but sign in could not be blocked." });
+    await adminLog(auth.token, "user.request_deletion", "person", userId, { reason, after: { email, request: started.json } });
+    return res.status(200).json({ ok: true, message: "Deletion request saved. It is waiting under Support, deletion requests." });
   }
 
   return res.status(400).json({ error: "Unknown action." });

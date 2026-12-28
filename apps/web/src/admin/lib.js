@@ -51,7 +51,7 @@ export function isTestEmail(email) {
 
 export const NAV = [
   { group: "Home", items: [["overview", "Overview", "home"]] },
-  { group: "Hey Tribe", items: [["families", "Families", "users"], ["people", "People", "user"], ["announcements", "Announcements", "megaphone"]] },
+  { group: "Hey Tribe", items: [["families", "Families", "users"], ["people", "People", "user"], ["sharing", "Sharing", "share"], ["announcements", "Announcements", "megaphone"]] },
   { group: "Money", items: [["billing", "Billing & revenue", "card"]] },
   { group: "Help", items: [["support", "Support", "inbox"], ["communications", "Communications", "mail"]] },
   { group: "Insights", items: [["analytics", "Analytics", "chart"]] },

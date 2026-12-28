@@ -173,14 +173,14 @@ isOneToOne: true
                   ]
                 },"deletion_requests": {
                   Row: {
-                    "apple_revoke_error": string | null,"apple_revoked_at": string | null,"cancel_reason": string | null,"canceled_at": string | null,"done_at": string | null,"email": string | null,"id": number,"kind": string,"requested_at": string,"tribes": (string)[],"user_id": string | null
+                    "apple_revoke_error": string | null,"apple_revoked_at": string | null,"cancel_reason": string | null,"canceled_at": string | null,"done_at": string | null,"email": string | null,"id": number,"kind": string,"push_ids": (number)[],"requested_at": string,"tribes": (string)[],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"cancel_reason"?: string | null,"canceled_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
+                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"cancel_reason"?: string | null,"canceled_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"push_ids"?: (number)[],"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
                   }
                   Update: {
-                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"cancel_reason"?: string | null,"canceled_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
+                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"cancel_reason"?: string | null,"canceled_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"push_ids"?: (number)[],"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
                   }
                   Relationships: [
                     
@@ -578,6 +578,15 @@ isOneToOne: false
                            },
 "admin_push_log":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: Json
+                           },
+"admin_request_account_deletion":
+{ Args: { "p_user": string }; Returns: number
+                           },
+"admin_revoke_calendar":
+{ Args: { "p_code": string,"p_reason": string }; Returns: undefined
+                           },
+"admin_revoke_sitter":
+{ Args: { "p_code": string,"p_reason": string }; Returns: undefined
                            },
 "admin_search":
 { Args: { "p_q": string }; Returns: Json

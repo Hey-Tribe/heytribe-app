@@ -10,15 +10,17 @@ async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
   try {
-    await runDaily(req, res);
-    await recordJob("daily-metrics", true, null, { ok: true });
+    const result = await runDaily();
+    await recordJob("daily-metrics", true, null, result);
+    return res.status(200).json({ ok: true, ...result });
   } catch (err) {
     await recordJob("daily-metrics", false, err && err.message ? err.message : String(err));
+    if (!res.headersSent) return res.status(500).json({ error: err && err.message ? err.message : "Daily metrics failed." });
     throw err;
   }
 }
 
-async function runDaily(req, res) {
+async function runDaily() {
   const r = await fetch(`${sbUrl()}/rest/v1/rpc/cron_daily_metrics`, {
     method: "POST",
     headers: sbHeaders({ "content-type": "application/json" }),
@@ -43,6 +45,6 @@ async function runDaily(req, res) {
     console.error("[daily-metrics] deletion purge failed:", purgeError);
     throw new Error("deletion purge failed: " + purgeError);
   }
-  res.status(200).json({ ok: true, rows, purged });
+  return { rows, purged };
 }
 export default watch(handler);

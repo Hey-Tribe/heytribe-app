@@ -109,7 +109,7 @@ function Overview() {
     if (s.past_due) needs.push({ t: s.past_due + " famil" + (s.past_due === 1 ? "y is" : "ies are") + " past due", go: "billing" });
     return <>
       <PageHead title="Overview" purpose="What needs you today, and how Hey Tribe is doing." action={<button className="btn ghost sm" id="rf" onClick={A.reload}>Refresh</button>} />
-      <div className="grid kpis">
+      <div className="grid kpis overview">
         <Kpi l="Support" v={s.tickets_open ?? 0} d={s.tickets_open ? "need a reply" : "all caught up"} />
         <Kpi l="Visitors" v={s.visitors_7d ?? 0} d="website and app, 7 days" />
         <Kpi l="Sign-ups" v={s.users_total} d={`${s.users_7d} this week, ${s.users_today} today`} />
@@ -173,7 +173,8 @@ function FamilyDrawer({ t, close }) {
     <div className="between"><div><h1>{t.name}</h1><p className="sub">Code {t.code} · started {fmtD(t.created_at)}</p></div><button className="btn ghost sm" data-x="">Close</button></div>
     <dl className="dl"><dt>Owner</dt><dd>{t.owner_email || "No owner email"}</dd><dt>Plan</dt><dd><Badge s={planOf(t)} /></dd><dt>Trial ends</dt><dd>{fmtD(t.trial_ends_at)}</dd><dt>Last active</dt><dd>{ago(t.last_active)}</dd></dl>
     <div><h2>What they use</h2><p className="sub">Counts only. Family writing stays private.</p><div className="counts" style={{ marginTop: 8 }}>{Object.entries(d.counts || {}).length ? Object.entries(d.counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k}><b className="tab">{v}</b><small>{LBL[k] || k}</small></div>) : <div><small>Nothing yet</small></div>}</div></div>
-    <div><h2>Logins</h2><div className="list">{(d.logins || []).length ? d.logins.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>joined {fmtD(l.joined)}</small></div></div>) : <div className="sub">No logins</div>}</div></div>
+    <div><h2>Logins</h2><div className="list">{(d.logins || []).length ? d.logins.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>{l.status === "pending" ? "asked to join" : "joined"} {fmtD(l.joined)}</small></div></div>) : <div className="sub">No logins</div>}</div></div>
+    <div><h2>Join requests</h2><div className="list">{(d.pending || []).length ? d.pending.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>asked {fmtD(l.asked)}</small></div></div>) : <div className="sub">No one is waiting to join.</div>}</div></div>
     {canBill(A.me) ? <div className="card"><h2>Plan</h2><p className="sub">Change a family's plan by hand. Paying status from Stripe updates on its own.</p>
       <div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
         <button className="btn sm" onClick={() => setPlan("trialing", true)}>Extend trial 7 days</button>
@@ -230,10 +231,10 @@ function PersonDrawer({ id, close }) {
     {canEdit(A.me) ? <div className="card"><h2>Account actions</h2><div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
       <button className="btn ghost sm" onClick={() => act("reset_password", "Send reset email", "Send a password reset email to " + d.email + ".")}>Send reset email</button>
       {!d.confirmed ? <button className="btn ghost sm" onClick={() => act("confirm_email", "Confirm email", "Mark " + d.email + " as confirmed.")}>Confirm email</button> : null}
-      {d.blocked ? <button className="btn ghost sm" onClick={() => act("unblock", "Unblock sign in", "Allow " + d.email + " to sign in again.")}>Unblock sign in</button>
-        : <button className="btn danger sm" onClick={() => act("block", "Block sign in", "Stop " + d.email + " from signing in.", { danger: true })}>Block sign in</button>}
+      {canBill(A.me) && !d.is_admin && d.email !== A.me?.email ? (d.blocked ? <button className="btn ghost sm" onClick={() => act("unblock", "Unblock sign in", "Allow " + d.email + " to sign in again.")}>Unblock sign in</button>
+        : <button className="btn danger sm" onClick={() => act("block", "Block sign in", "Stop " + d.email + " from signing in.", { danger: true })}>Block sign in</button>) : null}
     </div></div> : null}
-    {canBill(A.me) ? <div className="danger-zone"><h2>Danger zone</h2><p className="sub">Starts the 30 day deletion hold and blocks sign in. Erase from Support when you are ready.</p>
+    {canBill(A.me) && !d.is_admin && d.email !== A.me?.email ? <div className="danger-zone"><h2>Danger zone</h2><p className="sub">Starts the 30 day deletion hold and blocks sign in. The request appears under Support.</p>
       <button className="btn danger sm" style={{ marginTop: 8 }} onClick={() => act("request_deletion", "Start account deletion", "This blocks sign in for " + d.email + ". Type the email to confirm.", { danger: true, requireText: d.email })}>Start deletion</button></div> : null}
   </div></Scrim>;
 }
@@ -252,7 +253,6 @@ function Billing() {
     <PageHead title="Billing & revenue" purpose={"Premium is " + money(PRICE_MONTH) + " a month or $39.99 a year per family after a 14 day trial."} />
     {status?.billing?.enabled ? <div className="banner ok"><div><b>Stripe is connected{status.billing.mode === "test" ? " in test mode" : ""}.</b> Families can upgrade from the app. Payments update here on their own.</div></div>
       : <Waiting what="Stripe keys" who="Vercel heytribe project">Checkout stays off until the keys are set. New families still get a trial.</Waiting>}
-    {!status?.configured?.revenuecat ? <Waiting what="RevenueCat" who="not used">Phone purchases go through the App Store and Google Play. There is no RevenueCat project.</Waiting> : null}
     <div className="grid kpis">
       <Kpi l="MRR" v={money((s.active || 0) * PRICE_MONTH)} d="from paying families" />
       <Kpi l="Paying" v={s.active} d={`${s.past_due} past due`} />
@@ -270,8 +270,7 @@ function Billing() {
 function BillingDrawer({ t, close }) {
   const A = useA(), [charges, setCharges] = useState(null);
   useEffect(() => {
-    if (!t.stripe_customer_id) { setCharges([]); return; }
-    adminFetch(sb, "/api/admin/billing?customer_id=" + encodeURIComponent(t.stripe_customer_id))
+    adminFetch(sb, "/api/admin/billing?code=" + encodeURIComponent(t.code))
       .then(r => setCharges(r.charges || []), () => setCharges([]));
   }, [t.code]);
   return <Scrim close={close} label={t.name}><div className="drawer">
@@ -279,9 +278,12 @@ function BillingDrawer({ t, close }) {
     <dl className="dl"><dt>Plan</dt><dd><Badge s={planOf(t)} /></dd><dt>Billing</dt><dd>{t.stripe_subscription_id ? "Stripe subscription on file" : "No Stripe subscription"}</dd><dt>Interval</dt><dd>{INTERVAL_LABEL[t.plan_interval] || "Monthly"}</dd><dt>Source</dt><dd>{SOURCE_LABEL[t.source] || t.source || "Not recorded"}</dd></dl>
     <button className="btn ghost sm" onClick={async () => { const rows = await rpc("admin_tribes", { p_q: t.code, p_limit: 5, p_offset: 0 }); const ft = rows.find(r => r.code === t.code); if (ft) A.overlay({ kind: "family", t: ft }); }}>Open family</button>
     <div><h2>Recent charges</h2>{charges === null ? <p className="sub">Loading charges</p> : charges.length ? <div className="list">{charges.map(c => <div key={c.id} className="li"><div className="t"><b>{money(c.amount / 100)}</b><small>{c.refunded ? "Refunded" : c.paid ? "Paid" : "Not paid"}</small></div>
-      {canBill(A.me) && !c.refunded ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Refund charge", body: "Refund " + money(c.amount / 100) + " to this family. This moves real money.", reason: true, requireText: t.name, danger: true, confirmLabel: "Refund", onConfirm: async ({ reason }) => { try { await adminFetch(sb, "/api/admin/billing", { method: "POST", body: JSON.stringify({ action: "refund", charge_id: c.id, confirm: c.id, reason }) }); A.toast("Refund sent"); close(); } catch (e) { A.toast(e.message); } } })}>Refund</button> : null}</div>)}</div> : <p className="sub">No charges on file.</p>}</div>
-    {canBill(A.me) && t.stripe_subscription_id ? <div className="danger-zone"><h2>Cancel subscription</h2><p className="sub">Stops Stripe billing for this family.</p>
-      <button className="btn danger sm" onClick={() => A.confirm({ title: "Cancel subscription", body: "Cancel Premium for " + t.name + ".", reason: true, requireText: t.code, danger: true, onConfirm: async ({ reason, typed }) => { try { await adminFetch(sb, "/api/admin/billing", { method: "POST", body: JSON.stringify({ action: "cancel", subscription_id: t.stripe_subscription_id, code: t.code, confirm: typed, reason }) }); A.toast("Subscription canceled"); close(); A.reload(); } catch (e) { A.toast(e.message); } } })}>Cancel in Stripe</button></div> : null}
+      {canBill(A.me) && !c.refunded ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Refund charge", body: "Refund " + money(c.amount / 100) + " to this family. This moves real money.", reason: true, requireText: t.name, danger: true, confirmLabel: "Refund", onConfirm: async ({ reason }) => { try { await adminFetch(sb, "/api/admin/billing", { method: "POST", body: JSON.stringify({ action: "refund", code: t.code, charge_id: c.id, confirm: t.name, reason }) }); A.toast("Refund sent"); close(); } catch (e) { A.toast(e.message); } } })}>Refund</button> : null}</div>)}</div> : <p className="sub">No charges on file.</p>}</div>
+    {canBill(A.me) && t.stripe_subscription_id ? <div className="danger-zone"><h2>Cancel subscription</h2><p className="sub">The usual choice keeps Premium until the paid period ends.</p>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+      <button className="btn danger sm" onClick={() => A.confirm({ title: "Cancel at period end", body: "Premium for " + t.name + " stays on until the current period ends.", reason: true, requireText: t.name, danger: true, onConfirm: async ({ reason, typed }) => { try { await adminFetch(sb, "/api/admin/billing", { method: "POST", body: JSON.stringify({ action: "cancel", code: t.code, confirm: typed, reason }) }); A.toast("Cancellation scheduled"); close(); A.reload(); } catch (e) { A.toast(e.message); } } })}>Cancel at period end</button>
+      <button className="btn danger sm" onClick={() => A.confirm({ title: "Cancel now", body: "Stop Premium for " + t.name + " immediately.", reason: true, requireText: t.name, danger: true, onConfirm: async ({ reason, typed }) => { try { await adminFetch(sb, "/api/admin/billing", { method: "POST", body: JSON.stringify({ action: "cancel_now", code: t.code, confirm: typed, reason }) }); A.toast("Subscription canceled"); close(); A.reload(); } catch (e) { A.toast(e.message); } } })}>Cancel now</button>
+      </div></div> : null}
   </div></Scrim>;
 }
 
@@ -367,7 +369,10 @@ function TicketPane({ id, close }) {
     setBusy(status);
     try { await rpc("admin_ticket_reply", { p_ticket: id, p_body: text, p_internal: internal, p_status: status }); }
     catch (x) { setBusy(""); return A.toast(x.message || "Couldn't send"); }
-    if (!internal && !inApp) location.href = `mailto:${encodeURIComponent(t.email)}?subject=${encodeURIComponent("Re: " + t.subject + " [#" + t.number + "]")}&body=${encodeURIComponent(text)}`;
+    if (!internal && t.source !== "app" && !t.user_id) {
+      try { await adminFetch(sb, "/api/admin/support-reply", { method: "POST", body: JSON.stringify({ ticket_id: id, body: text }) }); }
+      catch (x) { setBusy(""); return A.toast(x.message || "The reply was saved, but the email could not be sent."); }
+    }
     A.toast(internal ? "Note added" : status === "resolved" ? "Sent and resolved" : "Reply sent");
     A.refreshCounts(); body.current.value = ""; note.current.checked = false; setBusy(""); setN(n + 1); A.reload();
   };
@@ -383,7 +388,7 @@ function TicketPane({ id, close }) {
     <div className="thread">{msgs.map(x => <div key={x.id} className={"msg " + (x.internal ? "note" : x.author)}><div className="who"><b>{x.internal ? "Internal note · " : ""}{x.author === "team" ? (x.author_email || "Team") : (t.name || t.email)}</b><span>{ago(x.created_at)}</span></div>{x.body}</div>)}</div>
     {canEdit(A.me) ? <form id="tk-form" style={{ display: "flex", flexDirection: "column", gap: 10 }} onSubmit={e => send(e, "waiting")}>
       {saved.length ? <select aria-label="Insert a saved reply" defaultValue="" onChange={e => { const r = saved.find(x => String(x.id) === e.target.value); if (r) { body.current.value = (body.current.value ? body.current.value + "\n\n" : "") + r.body; } }}><option value="">Insert a saved reply</option>{saved.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}</select> : null}
-      <textarea id="t-body" ref={body} rows={6} maxLength={5000} placeholder={inApp ? "Write a reply. They'll see it in the app." : "Write a reply, then send it by email too."} />
+      <textarea id="t-body" ref={body} rows={6} maxLength={5000} placeholder={t.source === "website" || (!t.user_id && t.source !== "app") ? "Write a reply. It will be emailed to them." : "Write a reply. They'll see it in the app."} />
       <label className="row"><input type="checkbox" id="t-note" ref={note} /> Internal note (only the team sees it)</label>
       <div className="row"><button className="btn" disabled={!!busy} onClick={e => send(e, "waiting")}>Send</button><button type="button" className="btn ghost" disabled={!!busy} onClick={e => send(e, "resolved")}>Send and resolve</button></div>
     </form> : <p className="sub">Read only. You can look, not reply.</p>}
@@ -445,7 +450,7 @@ function Communications() {
       const pack = tab === "email" ? email : push;
       const rows = pack?.rows || [];
       return rows.length ? <><div className="tblwrap"><table className="tbl"><thead><tr><th>Message</th><th>Sent</th></tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}><td>{tab === "email" ? emailKindLabel(r.key) : pushKindLabel(r.key)}</td><td>{fmtDT(r.sent_at)}</td></tr>)}</tbody></table></div><p className="sub">{pack.total} messages</p></>
+        <tbody>{rows.map((r, i) => <tr key={i}><td><b>{r.label || (tab === "email" ? emailKindLabel(r.key) : pushKindLabel(r.key))}</b>{r.who ? <div className="sub">{r.who}</div> : null}</td><td>{fmtDT(r.sent_at)}</td></tr>)}</tbody></table></div><p className="sub">{pack.total} messages</p></>
         : <Empty>{tab === "email" ? "No emails logged yet. Lifecycle mail is recorded here after it sends." : "No push reminders logged yet."}</Empty>;
     }}</Screen>
   </>;
@@ -526,16 +531,20 @@ function Health() {
       <div className="grid two">
         <div className="card"><h2>Scheduled jobs</h2>
           <div className="list">
-            <div className="li"><div className="t"><b>Reminders</b><small>Every 5 minutes. Last run {run("reminders") ? fmtDT(run("reminders").last_finished_at) : "not recorded yet"}{jobs.push_last ? ". Last push " + ago(jobs.push_last) : ""}</small></div><Badge s={run("reminders")?.last_ok === false ? "canceled" : run("reminders") ? "active" : "waiting"}>{run("reminders")?.last_ok === false ? "Failed" : run("reminders") ? "OK" : "Waiting"}</Badge></div>
-            <div className="li"><div className="t"><b>Daily metrics</b><small>01:30 UTC. Last computed {jobs.metrics_last ? fmtDT(jobs.metrics_last) : "not yet"}</small></div><Badge s={run("daily-metrics")?.last_ok === false ? "canceled" : (run("daily-metrics") || jobs.metrics_last) ? "active" : "waiting"}>{run("daily-metrics")?.last_ok === false ? "Failed" : (run("daily-metrics") || jobs.metrics_last) ? "OK" : "Waiting"}</Badge></div>
+            <div className="li"><div className="t"><b>Reminders</b><small>Every 5 minutes. Last run {run("reminders")?.last_finished_at ? fmtDT(run("reminders").last_finished_at) : "not recorded yet"}{jobs.push_last ? ". Last push " + ago(jobs.push_last) : ""}</small></div><Badge s={run("reminders")?.last_ok === false ? "canceled" : run("reminders")?.last_finished_at ? "active" : "waiting"}>{run("reminders")?.last_ok === false ? "Failed" : run("reminders")?.last_finished_at ? "OK" : "Not recorded"}</Badge></div>
+            <div className="li"><div className="t"><b>Daily metrics</b><small>8:30 PM ET. {run("daily-metrics")?.last_finished_at ? "Last run " + fmtDT(run("daily-metrics").last_finished_at) : jobs.metrics_last ? "Last computed " + fmtDT(jobs.metrics_last) : "Last run not recorded yet"}</small></div><Badge s={run("daily-metrics")?.last_ok === false ? "canceled" : run("daily-metrics")?.last_finished_at ? "active" : "waiting"}>{run("daily-metrics")?.last_ok === false ? "Failed" : run("daily-metrics")?.last_finished_at ? "OK" : "Not recorded"}</Badge></div>
+            <div className="li"><div className="t"><b>Daily database backup</b><small>Runs on GitHub. Last successful run is on the workflow page.</small></div><a className="btn ghost sm" href="https://github.com/Hey-Tribe/heytribe-app/actions/workflows/backup.yml" target="_blank" rel="noopener">Open workflow</a></div>
           </div>
+          {canBill(A.me) ? <div className="row" style={{ marginTop: 10, flexWrap: "wrap" }}>
+            <button className="btn ghost sm" onClick={() => A.confirm({ title: "Run reminders now", body: "Send due reminders and queued email now.", reason: true, requireText: "RUN", onConfirm: async ({ reason, typed }) => { try { await adminFetch(sb, "/api/admin/jobs", { method: "POST", body: JSON.stringify({ job: "reminders", reason, confirm: typed }) }); A.toast("Reminders ran"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Run reminders now</button>
+            <button className="btn ghost sm" onClick={() => A.confirm({ title: "Run daily metrics now", body: "Recompute daily numbers and run the deletion purge.", reason: true, requireText: "RUN", onConfirm: async ({ reason, typed }) => { try { await adminFetch(sb, "/api/admin/jobs", { method: "POST", body: JSON.stringify({ job: "daily-metrics", reason, confirm: typed }) }); A.toast("Daily metrics ran"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Run daily metrics now</button>
+          </div> : null}
           {run("reminders")?.last_error ? <p className="err">{run("reminders").last_error}</p> : null}
         </div>
         <div className="card"><h2>Integrations</h2><div className="list">
           {flag(cfg.email, "Email (Resend)")}{flag(cfg.stripe, "Stripe")}{flag(cfg.cron, "Cron secret")}{flag(cfg.web_push, "Web push")}{flag(cfg.apple_signin, "Sign in with Apple")}{flag(cfg.google_play, "Google Play")}{flag(cfg.secret_key, "Database secret key")}
         </div></div>
       </div>
-      {!cfg.backup_db || !cfg.backup_pass ? <Waiting what="backup secrets SUPABASE_DB_URL and BACKUP_PASSPHRASE" who="GitHub">The daily backup workflow cannot run until those secrets exist. Last test restore: never.</Waiting> : null}
       <Waiting what="Supabase Pro" who="paid plan">Leaked password protection and longer backups need the Pro plan.</Waiting>
       <Waiting what="native store builds" who="held">Do not start Expo or EAS builds from here. Phone apps are not released yet.</Waiting>
       <div className="card" style={{ marginTop: 14 }}><h2>Browser errors, last 7 days</h2>
@@ -543,7 +552,7 @@ function Health() {
           <tbody>{errors.map((r, i) => <tr key={i}><td>{r.message}</td><td>{({ site: "Website", app: "App", admin: "Admin" }[r.area] || r.area)} {r.path || ""}</td><td className="num tab">{r.n}</td><td>{ago(r.last_at)}</td></tr>)}</tbody></table></div> : <div className="empty">No errors in the last 7 days.</div>}
       </div>
       {ops ? <div className="grid two"><div className="card"><h2>Open sitter links</h2><p className="sub">Tokens stay hidden. You see which families have a live link.</p><div className="list">{(ops.sitter_links || []).filter(s => s.active).slice(0, 12).map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>expires {fmtDT(s.expires_at)}</small></div></div>)}</div></div>
-        <div className="card"><h2>Closed families waiting</h2><div className="list">{(ops.closed_families || []).length ? ops.closed_families.map(f => <div key={f.code} className="li"><div className="t"><b>{f.name}</b><small>closed {fmtD(f.deleted_at)}</small></div></div>) : <div className="sub">None.</div>}</div></div></div> : null}
+        <div className="card"><h2>Closed families waiting</h2><div className="list">{(ops.closed_families || []).length ? ops.closed_families.map(f => <div key={f.code} className="li"><div className="t"><b>{f.name}</b><small>closed {fmtD(f.deleted_at)}</small></div></div>) : <div className="sub">No closed families waiting.</div>}</div></div></div> : null}
     </>;
   }}</Screen>;
 }
@@ -647,7 +656,19 @@ function ItemModal({ it, close }) {
   </form></Scrim>;
 }
 
-const PAGES = { overview: Overview, families: Families, people: People, announcements: Announcements, billing: Billing, support: Support, communications: Communications, analytics: Analytics, health: Health, settings: Settings, audit: Audit, roadmap: Roadmap };
+function Sharing() {
+  const A = useA();
+  const st = useLoad(() => rpc("admin_ops"), []);
+  return <Screen st={st} retry={A.reload}>{ops => <>
+    <PageHead title="Sharing" purpose="Sitter links and calendar feeds. Tokens stay hidden." />
+    <div className="grid two">
+      <div className="card"><h2>Sitter links</h2><div className="list">{(ops.sitter_links || []).length ? ops.sitter_links.map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>{s.active ? "Open until " + fmtDT(s.expires_at) : "Turned off"}</small></div>{s.active && canEdit(A.me) ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Turn off sitter link", body: "Stop the sitter link for " + s.name + ".", reason: true, danger: true, onConfirm: async ({ reason }) => { try { await rpc("admin_revoke_sitter", { p_code: s.tribe_code, p_reason: reason }); A.toast("Sitter link turned off"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Turn off</button> : null}</div>) : <div className="sub">No sitter links.</div>}</div></div>
+      <div className="card"><h2>Calendar feeds</h2><div className="list">{(ops.calendar_feeds || []).length ? ops.calendar_feeds.map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>started {fmtD(s.created_at)}</small></div>{canEdit(A.me) ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Turn off calendar feed", body: "Stop the calendar feed for " + s.name + ".", reason: true, danger: true, onConfirm: async ({ reason }) => { try { await rpc("admin_revoke_calendar", { p_code: s.tribe_code, p_reason: reason }); A.toast("Calendar feed turned off"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Turn off</button> : null}</div>) : <div className="sub">No calendar feeds.</div>}</div></div>
+    </div>
+  </>}</Screen>;
+}
+
+const PAGES = { overview: Overview, families: Families, people: People, sharing: Sharing, announcements: Announcements, billing: Billing, support: Support, communications: Communications, analytics: Analytics, health: Health, settings: Settings, audit: Audit, roadmap: Roadmap };
 const OVERLAYS = { family: FamilyDrawer, person: PersonDrawer, billing: BillingDrawer, ticket: TicketDrawer, deletion: DeletionDrawer, item: ItemModal, newticket: NewTicketModal, saved: SavedRepliesModal };
 
 export default function Admin() {
@@ -741,7 +762,7 @@ export default function Admin() {
             {hits ? <div className="search-pop">{(hits.people || []).map(p => <button key={p.id} onClick={() => { A.overlay({ kind: "person", id: p.id }); setQ(""); setHits(null); }}>{p.email}</button>)}{(hits.families || []).map(f => <button key={f.code} onClick={async () => { const rows = await rpc("admin_tribes", { p_q: f.code, p_limit: 5, p_offset: 0 }); const t = rows.find(r => r.code === f.code); if (t) A.overlay({ kind: "family", t }); setQ(""); setHits(null); }}>{f.name} · {f.code}</button>)}{(hits.tickets || []).map(t => <button key={t.id} onClick={() => { A.overlay({ kind: "ticket", id: t.id }); setQ(""); setHits(null); }}>#{t.number} {t.subject}</button>)}</div> : null}
           </div>
           <span className={"env" + (status?.billing?.mode === "test" ? " test" : "")}>{status?.billing?.mode === "test" ? "Test mode" : status?.billing?.enabled ? "Live" : "Local"}</span>
-          {needs ? <button className="needs" onClick={() => go(stats?.tickets_open ? "support" : "health")}>{needs} need you</button> : null}
+          {needs ? <button className="needs" onClick={() => go(stats?.tickets_open ? "support" : "health")}>{needs} {needs === 1 ? "needs you" : "need you"}</button> : null}
         </header>
         <main className="main" id="main"><Page key={view} /></main>
       </div>

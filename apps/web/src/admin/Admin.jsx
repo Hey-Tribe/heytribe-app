@@ -726,7 +726,13 @@ export default function Admin() {
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => {
-    document.querySelector(".nav.on")?.scrollIntoView({ block: "nearest" });
+    const nav = document.querySelector(".nav.on");
+    const scroller = nav?.closest(".nav-scroll");
+    if (!nav || !scroller) return;
+    const item = nav.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
+    if (item.top < box.top) scroller.scrollTop -= box.top - item.top;
+    else if (item.bottom > box.bottom) scroller.scrollTop += item.bottom - box.bottom;
   }, [view, collapsed, navopen]);
   useEffect(() => {
     if (!q.trim() || q.trim().length < 2) { setHits(null); return; }

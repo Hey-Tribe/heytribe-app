@@ -127,9 +127,21 @@ export function Confirm({ title, body, confirmLabel, danger, requireText, reason
   );
 }
 
+function chartLabel(r) {
+  return new Date((r.day || r.date) + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function chartLabelWidth(text) {
+  if (typeof document === "undefined") return text.length * 7;
+  const ctx = chartLabelWidth.ctx || (chartLabelWidth.ctx = document.createElement("canvas").getContext("2d"));
+  ctx.font = '12px "Atkinson Hyperlegible Next", system-ui, sans-serif';
+  return ctx.measureText(text).width;
+}
+
 export function BarChart({ rows, o, id }) {
   const wrap = useRef(null);
   const [W, setW] = useState(640);
+  const hasRows = rows.length > 0;
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -138,29 +150,43 @@ export function BarChart({ rows, o, id }) {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [hasRows]);
   const K = o.key, H = 220, P = { l: 46, r: 12, t: 12, b: 36 };
   const n = rows.length || 1;
   const max = Math.max(4, ...rows.map(r => Number(r[K]) || 0));
   const step = Math.ceil(max / 4), top = step * 4, bw = (W - P.l - P.r) / n, gap = Math.max(2, Math.min(8, bw * 0.18));
   const y = v => P.t + (H - P.t - P.b) * (1 - v / top);
-  if (!rows.length) return <div className="empty">No data yet</div>;
+  if (!hasRows) return <div className="empty">No data yet</div>;
   const g = [];
   for (let i = 0; i <= 4; i++) {
     const v = step * i, yy = y(v);
     g.push(<line key={"g" + i} x1={P.l} x2={W - P.r} y1={yy} y2={yy} stroke="#E1E6E1" strokeWidth="1" />);
     g.push(<text key={"gt" + i} x={P.l - 8} y={yy + 4} fontSize="12" fill="#555E67" textAnchor="end">{v}</text>);
   }
+  const last = n - 1;
+  const lastText = chartLabel(rows[last]);
+  const lastRight = W - 2;
+  const lastLeft = lastRight - chartLabelWidth(lastText);
+  const labelEvery = Math.max(1, Math.round(n / (W < 480 ? 4 : 6)));
   rows.forEach((r, i) => {
     const v = Number(r[K]) || 0, x = P.l + i * bw + gap / 2, w = Math.max(1, bw - gap), h = Math.max(0, y(0) - y(v));
     if (h > 0) {
       const rr = Math.min(4, w / 2, h);
       g.push(<path key={"b" + i} d={`M${x},${y(0)} V${y(v) + rr} Q${x},${y(v)} ${x + rr},${y(v)} H${x + w - rr} Q${x + w},${y(v)} ${x + w},${y(v) + rr} V${y(0)} Z`} fill="#5E8C7A" />);
     }
-    const labelEvery = Math.max(1, Math.round(n / (W < 480 ? 4 : 6)));
-    if (i % labelEvery === 0 || i === n - 1) {
-      g.push(<text key={"x" + i} x={x + w / 2} y={H - 14} fontSize="12" fill="#555E67" textAnchor="middle">{new Date((r.day || r.date) + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</text>);
+    const text = chartLabel(r);
+    if (i === last) {
+      g.push(<text key={"x" + i} x={lastRight} y={H - 14} fontSize="12" fill="#555E67" textAnchor="end">{text}</text>);
+      return;
     }
+    if (i % labelEvery !== 0) return;
+    const cx = x + w / 2;
+    const half = chartLabelWidth(text) / 2;
+    const left = i === 0 ? Math.max(2, cx - half) : cx - half;
+    const right = i === 0 ? left + chartLabelWidth(text) : cx + half;
+    if (right + 8 > lastLeft) return;
+    if (i === 0) g.push(<text key={"x" + i} x={left} y={H - 14} fontSize="12" fill="#555E67" textAnchor="start">{text}</text>);
+    else g.push(<text key={"x" + i} x={cx} y={H - 14} fontSize="12" fill="#555E67" textAnchor="middle">{text}</text>);
   });
   return (
     <div className="chart" id={id} ref={wrap}>

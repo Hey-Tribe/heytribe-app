@@ -7,7 +7,7 @@ import {
   TEMPLATE_LABEL, adminFetch, ago, auditActionLabel, downloadCsv, emailKindLabel, fmtD, fmtDT,
   isTestEmail, money, needsCount, pageTitle, parseSpend, planOf, pushKindLabel, resolveView, targetLabel
 } from "./lib.js";
-import { Badge, BarChart, Confirm, Empty, Ico, Kpi, PageHead, Screen, Scrim, Waiting } from "./ui.jsx";
+import { Badge, BarChart, Confirm, Empty, Ico, Kpi, Loading, PageHead, Screen, Scrim, Waiting } from "./ui.jsx";
 
 export { parseSpend };
 
@@ -109,19 +109,9 @@ function Overview() {
     if (s.past_due) needs.push({ t: s.past_due + " famil" + (s.past_due === 1 ? "y is" : "ies are") + " past due", go: "billing" });
     return <>
       <PageHead title="Overview" purpose="What needs you today, and how Hey Tribe is doing." action={<button className="btn ghost sm" id="rf" onClick={A.reload}>Refresh</button>} />
-      <div className="grid kpis overview">
-        <Kpi l="Support" v={s.tickets_open ?? 0} d={s.tickets_open ? "need a reply" : "all caught up"} />
-        <Kpi l="Visitors" v={s.visitors_7d ?? 0} d="website and app, 7 days" />
-        <Kpi l="Sign-ups" v={s.users_total} d={`${s.users_7d} this week, ${s.users_today} today`} />
-        <Kpi l="Families" v={s.tribes_total} d={`${s.tribes_7d} new this week`} />
-        <Kpi l="Active families" v={s.tribes_active} d="changed something in 7 days" />
-        <Kpi l="On trial" v={s.trialing} d={`${s.trial_expired} trials ended`} />
-        <Kpi l="Paying" v={s.active} d={`${s.comped} comped, ${s.past_due} past due`} />
-        <Kpi l="MRR" v={money((s.active || 0) * PRICE_MONTH)} d="monthly estimate from paying families" />
-      </div>
-      <div className="grid two">
+      <div className="grid two overview-lead">
         <div className="card"><div className="between"><h2>Needs you</h2><span className="tab">{needsCount(s)}</span></div>
-          <div className="list" style={{ marginTop: 8 }}>{needs.length ? needs.map((n, i) => <button key={i} className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => A.go(n.go)}><div className="t"><b>{n.t}</b></div></button>) : <div className="empty">Nothing waiting. Nice.</div>}</div>
+          {needs.length ? needs.map((n, i) => <button key={i} className="need-row" onClick={() => A.go(n.go)}><b>{n.t}</b><span className="go">Open</span></button>) : <div className="empty">Nothing waiting. Nice.</div>}
         </div>
         <div className="card"><h2>Health</h2>
           <dl className="dl" style={{ marginTop: 10 }}>
@@ -131,6 +121,16 @@ function Overview() {
             <dt>Stripe</dt><dd>{health?.billing?.enabled ? (health.billing.mode === "live" ? "Live" : "Test mode") : "Not connected"}</dd>
           </dl>
         </div>
+      </div>
+      <div className="grid kpis overview" style={{ marginTop: 14 }}>
+        <Kpi l="Support" v={s.tickets_open ?? 0} d={s.tickets_open ? "need a reply" : "all caught up"} />
+        <Kpi l="Visitors" v={s.visitors_7d ?? 0} d="website and app, 7 days" />
+        <Kpi l="Sign-ups" v={s.users_total} d={`${s.users_7d} this week, ${s.users_today} today`} />
+        <Kpi l="Families" v={s.tribes_total} d={`${s.tribes_7d} new this week`} />
+        <Kpi l="Active families" v={s.tribes_active} d="changed something in 7 days" />
+        <Kpi l="On trial" v={s.trialing} d={`${s.trial_expired} trials ended`} />
+        <Kpi l="Paying" v={s.active} d={`${s.comped} comped, ${s.past_due} past due`} />
+        <Kpi l="MRR" v={money((s.active || 0) * PRICE_MONTH)} d="monthly estimate from paying families" />
       </div>
       <div className="card" style={{ marginTop: 14 }}><div className="between"><h2>Sign-ups, last 30 days</h2><span className="sub tab" style={{ margin: 0 }}>{(daily || []).reduce((a, d) => a + Number(d.signups), 0)} total</span></div>
         <BarChart id="ch" rows={daily || []} o={{ key: "signups", aria: "Daily sign-ups for the last 30 days", yLabel: "Sign-ups" }} /></div>
@@ -172,19 +172,19 @@ function FamilyDrawer({ t, close }) {
   return <Scrim close={close} label={t.name}><div className="drawer">
     <div className="between"><div><h1>{t.name}</h1><p className="sub">Code {t.code} · started {fmtD(t.created_at)}</p></div><button className="btn ghost sm" data-x="">Close</button></div>
     <dl className="dl"><dt>Owner</dt><dd>{t.owner_email || "No owner email"}</dd><dt>Plan</dt><dd><Badge s={planOf(t)} /></dd><dt>Trial ends</dt><dd>{fmtD(t.trial_ends_at)}</dd><dt>Last active</dt><dd>{ago(t.last_active)}</dd></dl>
-    <div><h2>What they use</h2><p className="sub">Counts only. Family writing stays private.</p><div className="counts" style={{ marginTop: 8 }}>{Object.entries(d.counts || {}).length ? Object.entries(d.counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k}><b className="tab">{v}</b><small>{LBL[k] || k}</small></div>) : <div><small>Nothing yet</small></div>}</div></div>
-    <div><h2>Logins</h2><div className="list">{(d.logins || []).length ? d.logins.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>{l.status === "pending" ? "asked to join" : "joined"} {fmtD(l.joined)}</small></div></div>) : <div className="sub">No logins</div>}</div></div>
-    <div><h2>Join requests</h2><div className="list">{(d.pending || []).length ? d.pending.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>asked {fmtD(l.asked)}</small></div></div>) : <div className="sub">No one is waiting to join.</div>}</div></div>
-    {canBill(A.me) ? <div className="card"><h2>Plan</h2><p className="sub">Change a family's plan by hand. Paying status from Stripe updates on its own.</p>
-      <div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
+    <div className="drawer-section"><h2>What they use</h2><p className="sub">Counts only. Family writing stays private.</p>{Object.entries(d.counts || {}).length ? <div className="counts">{Object.entries(d.counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k}><b className="tab">{v}</b><small>{LBL[k] || k}</small></div>)}</div> : <p className="sub">Nothing yet.</p>}</div>
+    <div className="drawer-section"><h2>Logins</h2><div className="list">{(d.logins || []).length ? d.logins.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>{l.status === "pending" ? "asked to join" : "joined"} {fmtD(l.joined)}</small></div></div>) : <div className="sub">No logins</div>}</div></div>
+    <div className="drawer-section"><h2>Join requests</h2><div className="list">{(d.pending || []).length ? d.pending.map((l, i) => <div key={i} className="li"><div className="t"><b>{l.email}</b><small>asked {fmtD(l.asked)}</small></div></div>) : <div className="sub">No one is waiting to join.</div>}</div></div>
+    {canBill(A.me) ? <div className="drawer-section"><h2>Plan</h2><p className="sub">Change a family's plan by hand. Paying status from Stripe updates on its own.</p>
+      <div className="row" style={{ flexWrap: "wrap" }}>
         <button className="btn sm" onClick={() => setPlan("trialing", true)}>Extend trial 7 days</button>
         <button className="btn ghost sm" onClick={() => setPlan("comped")}>Comp Premium</button>
         <button className="btn ghost sm" onClick={() => setPlan("active")}>Mark paying</button>
         <button className="btn ghost sm" onClick={() => setPlan("free")}>Move to Free</button>
         <button className="btn danger sm" onClick={() => setPlan("canceled")}>Canceled</button>
       </div></div> : null}
-    <div><h2>Notes</h2><div className="list">{notes.length ? notes.map(n => <div key={n.id} className="li"><div className="t"><b>{n.body}</b><small>{n.admin_email} · {fmtDT(n.created_at)}</small></div></div>) : <div className="sub">No notes yet.</div>}</div>
-      {canEdit(A.me) ? <form className="row" style={{ marginTop: 8 }} onSubmit={async e => { e.preventDefault(); await rpc("admin_note_save", { p_target_type: "family", p_target_id: t.code, p_body: note.current.value }); note.current.value = ""; setNotes(await rpc("admin_family_notes", { p_code: t.code })); A.toast("Note saved"); }}><input className="search" ref={note} placeholder="Add a team note" required /><button className="btn sm">Save</button></form> : null}</div>
+    <div className="drawer-section"><h2>Notes</h2><div className="list">{notes.length ? notes.map(n => <div key={n.id} className="li"><div className="t"><b>{n.body}</b><small>{n.admin_email} · {fmtDT(n.created_at)}</small></div></div>) : <div className="sub">No notes yet.</div>}</div>
+      {canEdit(A.me) ? <form className="note-form" onSubmit={async e => { e.preventDefault(); await rpc("admin_note_save", { p_target_type: "family", p_target_id: t.code, p_body: note.current.value }); note.current.value = ""; setNotes(await rpc("admin_family_notes", { p_code: t.code })); A.toast("Note saved"); }}><input className="search" ref={note} placeholder="Add a team note" required /><button className="btn sm">Save</button></form> : null}</div>
   </div></Scrim>;
 }
 
@@ -192,7 +192,7 @@ function People() {
   const A = useA(), [q, dq, setQ] = useSearch(), [page, setPage] = useState(0), [size, setSize] = useState(25), [tests, setTests] = useState(false);
   const st = useLoad(() => rpc("admin_users", { p_q: dq.trim(), p_limit: size, p_offset: page * size }), [dq, page, size]);
   return <>
-    <PageHead title="People" purpose="Everyone who has made a Hey Tribe login." action={<div className="row"><label className="row" style={{ fontSize: 13 }}><input type="checkbox" checked={tests} onChange={e => setTests(e.target.checked)} /> Include test accounts</label><input className="search" id="q" placeholder="Search by email" value={q} onChange={e => { setPage(0); setQ(e.target.value); }} /></div>} />
+    <PageHead title="People" purpose="Everyone who has made a Hey Tribe login." action={<div className="head-actions"><label className="row" style={{ fontSize: 13, whiteSpace: "nowrap" }}><input type="checkbox" checked={tests} onChange={e => setTests(e.target.checked)} /> Include test accounts</label><input className="search" id="q" placeholder="Search by email" value={q} onChange={e => { setPage(0); setQ(e.target.value); }} /></div>} />
     <Screen st={st} retry={A.reload}>{users => {
       const rows = (users || []).filter(u => tests || !isTestEmail(u.email));
       return rows.length ? <>
@@ -224,11 +224,11 @@ function PersonDrawer({ id, close }) {
     <div className="between"><div><h1>{d.email}</h1><p className="sub">Hey Tribe login</p></div><button className="btn ghost sm" data-x="">Close</button></div>
     <div className="row">{d.blocked ? <Badge s="canceled">Blocked</Badge> : <Badge s="active">Can sign in</Badge>}{d.confirmed ? <Badge s="active">Confirmed</Badge> : <Badge s="past_due">Unconfirmed</Badge>}</div>
     <dl className="dl"><dt>Signed up</dt><dd>{fmtDT(d.created_at)}</dd><dt>Last sign-in</dt><dd>{fmtDT(d.last_sign_in_at)}</dd></dl>
-    <div><h2>Families</h2><div className="list">{(d.families || []).length ? d.families.map(f => <button key={f.code} className="li" style={{ width: "100%", textAlign: "left" }} onClick={async () => { const rows = await rpc("admin_tribes", { p_q: f.code, p_limit: 5, p_offset: 0 }); const t = rows.find(r => r.code === f.code); if (t) A.overlay({ kind: "family", t }); }}><div className="t"><b>{f.name}</b><small>{({ parent: "Parent", family: "Family member" }[f.role] || f.role)} · {f.removed_at ? "Removed" : ({ active: "Active", pending: "Waiting to join" }[f.status] || f.status)}</small></div></button>) : <div className="sub">No families</div>}</div></div>
-    <div><h2>Support</h2><div className="list">{(d.tickets || []).length ? d.tickets.map(t => <button key={t.id} className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => A.overlay({ kind: "ticket", id: t.id })}><div className="t"><b>#{t.number} {t.subject}</b></div><Badge s={t.status} /></button>) : <div className="sub">No tickets</div>}</div></div>
-    <div><h2>Notes</h2><div className="list">{(d.notes || []).length ? d.notes.map(n => <div key={n.id} className="li"><div className="t"><b>{n.body}</b><small>{n.admin_email} · {fmtDT(n.created_at)}</small></div></div>) : <div className="sub">No notes yet.</div>}</div>
-      {canEdit(A.me) ? <form className="row" style={{ marginTop: 8 }} onSubmit={async e => { e.preventDefault(); await rpc("admin_note_save", { p_target_type: "person", p_target_id: id, p_body: note.current.value }); note.current.value = ""; load(); }}><input className="search" ref={note} placeholder="Add a team note" required /><button className="btn sm">Save</button></form> : null}</div>
-    {canEdit(A.me) ? <div className="card"><h2>Account actions</h2><div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
+    <div className="drawer-section"><h2>Families</h2><div className="list">{(d.families || []).length ? d.families.map(f => <button key={f.code} className="li" style={{ width: "100%", textAlign: "left" }} onClick={async () => { const rows = await rpc("admin_tribes", { p_q: f.code, p_limit: 5, p_offset: 0 }); const t = rows.find(r => r.code === f.code); if (t) A.overlay({ kind: "family", t }); }}><div className="t"><b>{f.name}</b><small>{({ parent: "Parent", family: "Family member" }[f.role] || f.role)} · {f.removed_at ? "Removed" : ({ active: "Active", pending: "Waiting to join" }[f.status] || f.status)}</small></div></button>) : <div className="sub">No families</div>}</div></div>
+    <div className="drawer-section"><h2>Support</h2><div className="list">{(d.tickets || []).length ? d.tickets.map(t => <button key={t.id} className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => A.overlay({ kind: "ticket", id: t.id })}><div className="t"><b>#{t.number} {t.subject}</b></div><Badge s={t.status} /></button>) : <div className="sub">No tickets</div>}</div></div>
+    <div className="drawer-section"><h2>Notes</h2><div className="list">{(d.notes || []).length ? d.notes.map(n => <div key={n.id} className="li"><div className="t"><b>{n.body}</b><small>{n.admin_email} · {fmtDT(n.created_at)}</small></div></div>) : <div className="sub">No notes yet.</div>}</div>
+      {canEdit(A.me) ? <form className="note-form" onSubmit={async e => { e.preventDefault(); await rpc("admin_note_save", { p_target_type: "person", p_target_id: id, p_body: note.current.value }); note.current.value = ""; load(); }}><input className="search" ref={note} placeholder="Add a team note" required /><button className="btn sm">Save</button></form> : null}</div>
+    {canEdit(A.me) ? <div className="drawer-section"><h2>Account actions</h2><div className="row" style={{ flexWrap: "wrap" }}>
       <button className="btn ghost sm" onClick={() => act("reset_password", "Send reset email", "Send a password reset email to " + d.email + ".")}>Send reset email</button>
       {!d.confirmed ? <button className="btn ghost sm" onClick={() => act("confirm_email", "Confirm email", "Mark " + d.email + " as confirmed.")}>Confirm email</button> : null}
       {canBill(A.me) && !d.is_admin && d.email !== A.me?.email ? (d.blocked ? <button className="btn ghost sm" onClick={() => act("unblock", "Unblock sign in", "Allow " + d.email + " to sign in again.")}>Unblock sign in</button>
@@ -373,8 +373,8 @@ function TicketPane({ id, close }) {
     A.refreshCounts(); body.current.value = ""; note.current.checked = false; setBusy(""); setN(n + 1); A.reload();
   };
   return <div className="ticket-pane" key={id}>
-    <div className="between"><div><p className="sub" style={{ margin: 0 }}>#{t.number} · {fmtD(t.created_at)}</p><h1>{t.subject}</h1></div>{close ? <button className="btn ghost sm" data-x="">Close</button> : null}</div>
-    <div><b>{t.name || t.email}</b> <span className="sub">{t.name ? t.email : ""}</span></div>
+    <div className="ticket-head"><div className="between"><div><p className="sub" style={{ margin: 0 }}>#{t.number} · {fmtD(t.created_at)}</p><h1>{t.subject}</h1></div>{close ? <button className="btn ghost sm" data-x="">Close</button> : null}</div>
+    <div className="ticket-who"><b>{t.name || t.email}</b> <span className="sub">{t.name ? t.email : ""}</span></div></div>
     <div className="ctl">
       <div className="field"><label htmlFor="t-st">Status</label><select id="t-st" defaultValue={t.status} onChange={upd}>{Object.entries(TK_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       <div className="field"><label htmlFor="t-pr">Priority</label><select id="t-pr" defaultValue={t.priority} onChange={upd}>{[["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
@@ -423,7 +423,7 @@ function SavedRepliesModal({ close }) {
 }
 
 function Communications() {
-  const A = useA(), [tab, setTab] = useState("email"), [q, setQ] = useState(""), [preview, setPreview] = useState(null);
+  const A = useA(), [tab, setTab] = useState("email"), [q, setQ] = useState(""), [preview, setPreview] = useState(null), [previewId, setPreviewId] = useState(null);
   const st = useLoad(async () => {
     const [email, push, templates] = await Promise.all([
       rpc("admin_email_log", { p_q: q, p_limit: 50, p_offset: 0 }),
@@ -433,16 +433,19 @@ function Communications() {
     return { email, push, templates: templates.templates || [] };
   }, [q, tab]);
   const openPreview = async id => {
-    try { setPreview(await adminFetch(sb, "/api/admin/templates?name=" + encodeURIComponent(id))); }
-    catch (e) { A.toast(e.message); }
+    try {
+      setPreviewId(id);
+      setPreview(await adminFetch(sb, "/api/admin/templates?name=" + encodeURIComponent(id)));
+      requestAnimationFrame(() => document.getElementById("email-preview")?.scrollIntoView({ block: "nearest" }));
+    } catch (e) { A.toast(e.message); }
   };
   return <>
     <PageHead title="Communications" purpose="Email and push that already went out, plus previews of the templates families receive." />
     <div className="seg" style={{ marginBottom: 12 }}>{[["email", "Email log"], ["push", "Push log"], ["templates", "Templates"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab !== "templates" ? <input className="search" placeholder="Filter messages" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 12 }} /> : null}
     <Screen st={st} retry={A.reload}>{({ email, push, templates }) => {
-      if (tab === "templates") return <div className="grid two"><div className="card"><h2>Templates</h2><div className="list">{templates.map(t => <button key={t.id} className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => openPreview(t.id)}><div className="t"><b>{t.name || TEMPLATE_LABEL[t.id] || t.subject}</b><small>{t.subject}</small></div></button>)}</div></div>
-        <div className="card"><h2>Preview</h2>{preview ? <><p className="sub">{preview.subject}</p><div className="preview"><iframe title="Email preview" srcDoc={preview.html} /></div></> : <p className="sub">Pick a template to preview the real email families receive. Sample names are used. No mail is sent.</p>}</div></div>;
+      if (tab === "templates") return <div className="grid two"><div className="card"><h2>Templates</h2><div className="list">{templates.map(t => <button key={t.id} className={"li template-row" + (previewId === t.id ? " on" : "")} style={{ width: "100%", textAlign: "left" }} onClick={() => openPreview(t.id)}><div className="t"><b>{t.name || TEMPLATE_LABEL[t.id] || t.subject}</b><small>{t.subject}</small></div></button>)}</div></div>
+        <div className="card" id="email-preview"><h2>Preview</h2>{preview ? <><p className="sub">{preview.subject}</p><div className="preview"><iframe title="Email preview" srcDoc={preview.html} /></div></> : <p className="sub">Pick a template to preview the real email families receive. Sample names are used. No mail is sent.</p>}</div></div>;
       const pack = tab === "email" ? email : push;
       const rows = pack?.rows || [];
       return rows.length ? <><div className="tblwrap"><table className="tbl"><thead><tr><th>Message</th><th>Sent</th></tr></thead>
@@ -475,6 +478,7 @@ function Analytics() {
     <PageHead title="Analytics" purpose="Traffic, growth, and what marketing spend brings back." />
     <div className="seg" style={{ marginBottom: 12 }}>{[["traffic", "Traffic"], ["marketing", "Marketing"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === "traffic" ? <Screen st={st} retry={A.reload}>{({ traffic: t }) => {
+      if (!t) return <Loading />;
       const signups = (t.sources || []).reduce((a, x) => a + Number(x.signups), 0);
       const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "0%";
       return <>
@@ -485,6 +489,7 @@ function Analytics() {
           <div className="card"><h2>Top pages</h2>{(t.pages || []).length ? <div className="bars">{t.pages.map((x, i) => <div key={i} className="r"><span>{x.path}</span><span className="t"><i style={{ width: "60%" }} /></span><span className="tab">{x.views}</span></div>)}</div> : <div className="empty">No visits yet.</div>}</div></div>
       </>;
     }}</Screen> : <Screen st={st} retry={A.reload}>{({ marketing: d }) => {
+      if (!d) return <Loading />;
       const usd = n => "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
       const spend = (d.spend || []).reduce((a, r) => a + r.spend_cents, 0) / 100;
       const signups = (d.channels || []).reduce((a, r) => a + r.signups, 0);
@@ -547,7 +552,7 @@ function Health() {
         {(errors || []).length ? <div className="tblwrap"><table className="tbl"><thead><tr><th>Message</th><th>Where</th><th className="num">Times</th><th>Last seen</th></tr></thead>
           <tbody>{errors.map((r, i) => <tr key={i}><td>{r.message}</td><td>{({ site: "Website", app: "App", admin: "Admin" }[r.area] || r.area)} {r.path || ""}</td><td className="num tab">{r.n}</td><td>{ago(r.last_at)}</td></tr>)}</tbody></table></div> : <div className="empty">No errors in the last 7 days.</div>}
       </div>
-      {ops ? <div className="grid two"><div className="card"><h2>Open sitter links</h2><p className="sub">Tokens stay hidden. You see which families have a live link.</p><div className="list">{(ops.sitter_links || []).filter(s => s.active).slice(0, 12).map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>expires {fmtDT(s.expires_at)}</small></div></div>)}</div></div>
+      {ops ? <div className="grid two"><div className="card"><h2>Open sitter links</h2><p className="sub">Tokens stay hidden. You see which families have a live link.</p><div className="list">{(ops.sitter_links || []).filter(s => s.active).length ? (ops.sitter_links || []).filter(s => s.active).slice(0, 12).map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>expires {fmtDT(s.expires_at)}</small></div></div>) : <p className="sub">No open sitter links.</p>}</div></div>
         <div className="card"><h2>Closed families waiting</h2><div className="list">{(ops.closed_families || []).length ? ops.closed_families.map(f => <div key={f.code} className="li"><div className="t"><b>{f.name}</b><small>closed {fmtD(f.deleted_at)}</small></div></div>) : <div className="sub">No closed families waiting.</div>}</div></div></div> : null}
     </>;
   }}</Screen>;
@@ -593,8 +598,8 @@ function Audit() {
   if (A.me?.role !== "owner" && A.me?.role !== "admin") return <Empty>Only owners and admins can open the audit log.</Empty>;
   return <>
     <PageHead title="Audit log" purpose="Every admin change, newest first. Entries cannot be edited or deleted." action={<button className="btn ghost sm" onClick={async () => { const d = await rpc("admin_audit_list", { p_q: q, p_action: action, p_limit: 100, p_offset: 0 }); downloadCsv("hey-tribe-audit.csv", d.rows || []); await rpc("admin_log", { p_action: "audit.export", p_target_type: "audit", p_reason: "CSV export" }); }}>Export CSV</button>} />
-    <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}><input className="search" placeholder="Search who, what, or id" value={q} onChange={e => { setPage(0); setQ(e.target.value); }} />
-      <Screen st={st}>{d => <select className="plain" style={{ width: 260 }} value={action} onChange={e => { setPage(0); setAction(e.target.value); }}><option value="">All actions</option>{(d.actions || []).map(a => <option key={a} value={a}>{auditActionLabel(a)}</option>)}</select>}</Screen></div>
+    <div className="toolbar"><input className="search" placeholder="Search who, what, or id" value={q} onChange={e => { setPage(0); setQ(e.target.value); }} />
+      <Screen st={st}>{d => <select className="plain" value={action} onChange={e => { setPage(0); setAction(e.target.value); }}><option value="">All actions</option>{(d.actions || []).map(a => <option key={a} value={a}>{auditActionLabel(a)}</option>)}</select>}</Screen></div>
     <Screen st={st} retry={A.reload}>{d => (d.rows || []).length ? <><div className="tblwrap"><table className="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>On</th><th>Reason</th></tr></thead>
       <tbody>{d.rows.map((x, i) => <tr key={i}><td>{fmtDT(x.at)}</td><td>{x.admin_email || "System"}</td><td>{auditActionLabel(x.action)}</td><td>{targetLabel(x.target_type, x.target_id)}</td><td>{x.reason || ""}</td></tr>)}</tbody></table></div>
       <div className="pager"><span className="sub">{d.total} entries</span><button className="btn ghost sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button><button className="btn ghost sm" disabled={(page + 1) * 50 >= d.total} onClick={() => setPage(p => p + 1)}>Next</button></div></> : <Empty>Nothing logged yet.</Empty>}</Screen>
@@ -622,7 +627,7 @@ function Roadmap() {
     return <>
       <PageHead title="Roadmap" purpose="Work top to bottom. Click an item to edit it." action={<div className="row"><button className="btn ghost sm" onClick={() => { const next = view === "board" ? "milestones" : "board"; try { localStorage.setItem("ht-rm-view", next); } catch (e) {} setView(next); }}>{view === "board" ? "Milestones" : "Board"}</button>{canEdit(A.me) ? <button className="btn" onClick={() => open({ lane: "next", area: "app", priority: "normal" })}>New item</button> : null}</div>} />
       {view === "board" ? <div className="board">{COLS.map(([k, l]) => { const list = rmSort(items.filter(i => i.lane === k)); return <div key={k} className="col"><h3><span>{l}</span><span>{list.length}</span></h3>{list.map(i => <button key={i.id} className="rm" onClick={() => open(i)}><b>{i.title}</b></button>)}{canEdit(A.me) ? <button className="addcard" onClick={() => open({ lane: k, area: "app", priority: "normal" })}>Add</button> : null}</div>; })}</div>
-        : <div className="rm-groups">{groups.map(g => <div key={g} className="card"><h2>{g}</h2><div className="list">{rmSort(openItems.filter(i => (milestone(i.detail) || "No milestone") === g)).map(row)}</div></div>)}</div>}
+        : openItems.length ? <div className="rm-groups">{groups.map(g => <div key={g} className="card"><h2>{g}</h2><div className="list">{rmSort(openItems.filter(i => (milestone(i.detail) || "No milestone") === g)).map(row)}</div></div>)}</div> : <Empty>No open roadmap items. Add one when there is work to track.</Empty>}
     </>;
   }}</Screen>;
 }
@@ -658,8 +663,8 @@ function Sharing() {
   return <Screen st={st} retry={A.reload}>{ops => <>
     <PageHead title="Sharing" purpose="Sitter links and calendar feeds. Tokens stay hidden." />
     <div className="grid two">
-      <div className="card"><h2>Sitter links</h2><div className="list">{(ops.sitter_links || []).length ? ops.sitter_links.map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>{s.active ? "Open until " + fmtDT(s.expires_at) : "Turned off"}</small></div>{s.active && canEdit(A.me) ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Turn off sitter link", body: "Stop the sitter link for " + s.name + ".", reason: true, danger: true, onConfirm: async ({ reason }) => { try { await rpc("admin_revoke_sitter", { p_code: s.tribe_code, p_reason: reason }); A.toast("Sitter link turned off"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Turn off</button> : null}</div>) : <div className="sub">No sitter links.</div>}</div></div>
-      <div className="card"><h2>Calendar feeds</h2><div className="list">{(ops.calendar_feeds || []).length ? ops.calendar_feeds.map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>started {fmtD(s.created_at)}</small></div>{canEdit(A.me) ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Turn off calendar feed", body: "Stop the calendar feed for " + s.name + ".", reason: true, danger: true, onConfirm: async ({ reason }) => { try { await rpc("admin_revoke_calendar", { p_code: s.tribe_code, p_reason: reason }); A.toast("Calendar feed turned off"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Turn off</button> : null}</div>) : <div className="sub">No calendar feeds.</div>}</div></div>
+      <div className="card"><h2>Sitter links</h2><div className="list">{(ops.sitter_links || []).length ? ops.sitter_links.map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>{s.active ? "Open until " + fmtDT(s.expires_at) : "Turned off"}</small></div>{s.active && canEdit(A.me) ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Turn off sitter link", body: "Stop the sitter link for " + s.name + ".", reason: true, danger: true, onConfirm: async ({ reason }) => { try { await rpc("admin_revoke_sitter", { p_code: s.tribe_code, p_reason: reason }); A.toast("Sitter link turned off"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Turn off</button> : null}</div>) : <div className="empty">No sitter links yet. They appear here when a family shares a sitter sheet.</div>}</div></div>
+      <div className="card"><h2>Calendar feeds</h2><div className="list">{(ops.calendar_feeds || []).length ? ops.calendar_feeds.map((s, i) => <div key={i} className="li"><div className="t"><b>{s.name}</b><small>started {fmtD(s.created_at)}</small></div>{canEdit(A.me) ? <button className="btn danger sm" onClick={() => A.confirm({ title: "Turn off calendar feed", body: "Stop the calendar feed for " + s.name + ".", reason: true, danger: true, onConfirm: async ({ reason }) => { try { await rpc("admin_revoke_calendar", { p_code: s.tribe_code, p_reason: reason }); A.toast("Calendar feed turned off"); A.reload(); } catch (e) { A.toast(e.message); } } })}>Turn off</button> : null}</div>) : <div className="empty">No calendar feeds yet. They appear here when a family turns on a calendar feed.</div>}</div></div>
     </div>
   </>}</Screen>;
 }
@@ -710,13 +715,19 @@ export default function Admin() {
     if (window.supabase && window.HEYTRIBE) start(); else addEventListener("load", start, { once: true });
   }, []);
   useEffect(() => {
-    const onHash = () => { const v = location.hash.slice(1); if (me) setView(resolveView(v)); };
+    const onHash = () => { const v = location.hash.slice(1); if (me) { setView(resolveView(v)); setOv(null); } };
     addEventListener("hashchange", onHash); return () => removeEventListener("hashchange", onHash);
   }, [me]);
   useEffect(() => {
-    const onKey = e => { if (e.key === "/" && !/input|textarea|select/i.test(e.target.tagName)) { e.preventDefault(); document.getElementById("global-q")?.focus(); } };
+    const onKey = e => {
+      if (e.key === "Escape") setNavopen(false);
+      if (e.key === "/" && !/input|textarea|select/i.test(e.target.tagName)) { e.preventDefault(); document.getElementById("global-q")?.focus(); }
+    };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
   }, []);
+  useEffect(() => {
+    document.querySelector(".nav.on")?.scrollIntoView({ block: "nearest" });
+  }, [view, collapsed, navopen]);
   useEffect(() => {
     if (!q.trim() || q.trim().length < 2) { setHits(null); return; }
     const t = setTimeout(() => { rpc("admin_search", { p_q: q.trim() }).then(setHits).catch(() => setHits(null)); }, 200);
@@ -742,13 +753,19 @@ export default function Admin() {
     const Page = PAGES[view] || Overview;
     const needs = needsCount(stats);
     body = <div className={"shell" + (collapsed ? " collapsed" : "") + (navopen ? " navopen" : "")}>
+      <button className="nav-scrim" aria-label="Close menu" onClick={() => setNavopen(false)} />
       <aside className="side" aria-label="Admin">
-        <div className="brand"><AMark w={24} /><span className="ht-word">Hey Tribe</span><span className="tag">Admin</span></div>
+        <div className="side-inner">
+        <div className="brand"><AMark w={24} /><span className="ht-word">Hey Tribe</span><span className="tag">Admin</span><button className="btn ghost sm side-close" aria-label="Close menu" onClick={() => setNavopen(false)}>Close</button></div>
         <div className="nav-scroll">
         {NAV.map(g => <div key={g.group}><div className="nav-group">{g.group}</div>{g.items.map(([v, l, i]) => <button key={v} className={"nav " + (view === v ? "on" : "")} data-v={v} onClick={() => go(v, true)}><Ico n={i} /><span>{l}</span>{v === "support" && stats?.tickets_open ? <span className="n">{stats.tickets_open}</span> : null}{v === "health" && stats?.errors_24h ? <span className="n">{stats.errors_24h}</span> : null}</button>)}</div>)}
         </div>
-        <div className="me"><span>{me?.email || ""}</span><span>{ROLE_LABEL[me?.role] || me?.role || ""}</span><a href="https://www.heytribe.app/app/" target="_blank" rel="noopener">Open the app</a><button style={{ textAlign: "left", color: "var(--sage-ink)", fontWeight: 600 }} id="so" onClick={() => sb.auth.signOut()}>Sign out</button>
-          <button className="btn ghost sm" onClick={() => setCollapsed(c => !c)}>{collapsed ? "Expand" : "Collapse"}</button></div>
+        <div className="me">
+          <div className="me-copy"><b>{me?.email || ""}</b><span>{ROLE_LABEL[me?.role] || me?.role || ""}</span></div>
+          <div className="me-actions"><a href="https://www.heytribe.app/app/" target="_blank" rel="noopener">Open the app</a><button id="so" onClick={() => sb.auth.signOut()}>Sign out</button></div>
+          <button className="btn ghost sm collapse-btn" onClick={() => setCollapsed(c => !c)}>{collapsed ? "Expand" : "Collapse"}</button>
+        </div>
+        </div>
       </aside>
       <div className="workspace">
         <header className="topbar">

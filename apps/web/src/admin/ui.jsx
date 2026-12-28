@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STATUS_LABEL } from "./lib.js";
 
 const ICON = {
@@ -128,10 +128,21 @@ export function Confirm({ title, body, confirmLabel, danger, requireText, reason
 }
 
 export function BarChart({ rows, o, id }) {
-  const K = o.key, W = 640, H = 220, P = { l: 46, r: 10, t: 12, b: 36 };
+  const wrap = useRef(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const measure = () => setW(Math.max(280, Math.round(el.clientWidth) || 640));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const K = o.key, H = 220, P = { l: 46, r: 12, t: 12, b: 36 };
   const n = rows.length || 1;
   const max = Math.max(4, ...rows.map(r => Number(r[K]) || 0));
-  const step = Math.ceil(max / 4), top = step * 4, bw = (W - P.l - P.r) / n, gap = 2;
+  const step = Math.ceil(max / 4), top = step * 4, bw = (W - P.l - P.r) / n, gap = Math.max(2, Math.min(8, bw * 0.18));
   const y = v => P.t + (H - P.t - P.b) * (1 - v / top);
   if (!rows.length) return <div className="empty">No data yet</div>;
   const g = [];
@@ -146,14 +157,14 @@ export function BarChart({ rows, o, id }) {
       const rr = Math.min(4, w / 2, h);
       g.push(<path key={"b" + i} d={`M${x},${y(0)} V${y(v) + rr} Q${x},${y(v)} ${x + rr},${y(v)} H${x + w - rr} Q${x + w},${y(v)} ${x + w},${y(v) + rr} V${y(0)} Z`} fill="#5E8C7A" />);
     }
-    if (i % Math.max(1, Math.round(n / 6)) === 0 || i === n - 1) {
-      g.push(<text key={"x" + i} x={x + w / 2} y={H - 18} fontSize="12" fill="#555E67" textAnchor="middle">{new Date((r.day || r.date) + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</text>);
+    const labelEvery = Math.max(1, Math.round(n / (W < 480 ? 4 : 6)));
+    if (i % labelEvery === 0 || i === n - 1) {
+      g.push(<text key={"x" + i} x={x + w / 2} y={H - 14} fontSize="12" fill="#555E67" textAnchor="middle">{new Date((r.day || r.date) + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</text>);
     }
   });
   return (
-    <div className="chart" id={id} style={{ marginTop: 14 }}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={o.aria}>{g}<line x1={P.l} x2={W - P.r} y1={y(0)} y2={y(0)} stroke="#C9D3CC" /></svg>
-      <div className="chart-caption"><span>Day</span><span>{o.yLabel || "Count"}</span></div>
+    <div className="chart" id={id} ref={wrap}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={o.aria}>{g}<line x1={P.l} x2={W - P.r} y1={y(0)} y2={y(0)} stroke="#C9D3CC" /></svg>
     </div>
   );
 }

@@ -161,4 +161,5 @@ async function runReminders() {
   return { sent: count, subs: (feed.subs || []).length, mail, ...mail };
 }
 
+export { runReminders };
 export default watch(handler);

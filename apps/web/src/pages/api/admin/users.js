@@ -14,7 +14,7 @@ async function targetIsAdmin(email) {
   const headers = (await import("../../../lib/api/_admin.js")).adminServerHeaders();
   if (!headers) return false;
   const r = await fetch(`${sbUrl()}/rest/v1/admin_emails?email=eq.${encodeURIComponent(email.toLowerCase())}&select=email`, { headers });
-  if (!r.ok) return false;
+  if (!r.ok) return null;
   const rows = await r.json();
   return Array.isArray(rows) && rows.length > 0;
 }
@@ -61,7 +61,9 @@ async function handler(req, res) {
     if (email && auth.me.email && email.toLowerCase() === String(auth.me.email).toLowerCase()) {
       return res.status(400).json({ error: "You cannot do that to your own login." });
     }
-    if (await targetIsAdmin(email)) return res.status(400).json({ error: "You cannot block or delete another admin." });
+    const adminTarget = await targetIsAdmin(email);
+    if (adminTarget === null) return res.status(503).json({ error: "Could not check whether that login is an admin." });
+    if (adminTarget) return res.status(400).json({ error: "You cannot block or delete another admin." });
   }
 
   if (action === "block") {

@@ -92,7 +92,7 @@ async function handler(req, res) {
     if (got.json.customer !== fam.row.stripe_customer_id) return res.status(400).json({ error: "That charge does not belong to this family." });
     const r = await stripe("refunds", { method: "POST", params: { charge, reason: "requested_by_customer" }, idempotency: "refund-" + charge });
     if (!r.ok) return res.status(502).json({ error: r.json?.error?.message || "Stripe could not refund that charge." });
-    await adminLog(auth.token, "billing.refund", "family", code, { reason, after: { amount: r.json.amount } });
+    await adminLog(auth.token, "billing.refund", "family", code, { reason, after: { charge, refund: r.json.id, amount: r.json.amount } });
     return res.status(200).json({ ok: true });
   }
 

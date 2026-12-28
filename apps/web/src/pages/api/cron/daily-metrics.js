@@ -15,7 +15,6 @@ async function handler(req, res) {
     return res.status(200).json({ ok: true, ...result });
   } catch (err) {
     await recordJob("daily-metrics", false, err && err.message ? err.message : String(err));
-    if (!res.headersSent) return res.status(500).json({ error: err && err.message ? err.message : "Daily metrics failed." });
     throw err;
   }
 }
@@ -47,4 +46,5 @@ async function runDaily() {
   }
   return { rows, purged };
 }
+export { runDaily };
 export default watch(handler);

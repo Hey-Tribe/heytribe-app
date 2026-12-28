@@ -224,7 +224,7 @@ function PersonDrawer({ id, close }) {
     <div className="between"><div><h1>{d.email}</h1><p className="sub">Hey Tribe login</p></div><button className="btn ghost sm" data-x="">Close</button></div>
     <div className="row">{d.blocked ? <Badge s="canceled">Blocked</Badge> : <Badge s="active">Can sign in</Badge>}{d.confirmed ? <Badge s="active">Confirmed</Badge> : <Badge s="past_due">Unconfirmed</Badge>}</div>
     <dl className="dl"><dt>Signed up</dt><dd>{fmtDT(d.created_at)}</dd><dt>Last sign-in</dt><dd>{fmtDT(d.last_sign_in_at)}</dd></dl>
-    <div><h2>Families</h2><div className="list">{(d.families || []).length ? d.families.map(f => <button key={f.code} className="li" style={{ width: "100%", textAlign: "left" }} onClick={async () => { const rows = await rpc("admin_tribes", { p_q: f.code, p_limit: 5, p_offset: 0 }); const t = rows.find(r => r.code === f.code); if (t) A.overlay({ kind: "family", t }); }}><div className="t"><b>{f.name}</b><small>{f.role} · {f.status}</small></div></button>) : <div className="sub">No families</div>}</div></div>
+    <div><h2>Families</h2><div className="list">{(d.families || []).length ? d.families.map(f => <button key={f.code} className="li" style={{ width: "100%", textAlign: "left" }} onClick={async () => { const rows = await rpc("admin_tribes", { p_q: f.code, p_limit: 5, p_offset: 0 }); const t = rows.find(r => r.code === f.code); if (t) A.overlay({ kind: "family", t }); }}><div className="t"><b>{f.name}</b><small>{({ parent: "Parent", carer: "Carer", sitter: "Sitter" }[f.role] || f.role)} · {({ active: "Active", pending: "Waiting to join" }[f.status] || f.status)}</small></div></button>) : <div className="sub">No families</div>}</div></div>
     <div><h2>Support</h2><div className="list">{(d.tickets || []).length ? d.tickets.map(t => <button key={t.id} className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => A.overlay({ kind: "ticket", id: t.id })}><div className="t"><b>#{t.number} {t.subject}</b></div><Badge s={t.status} /></button>) : <div className="sub">No tickets</div>}</div></div>
     <div><h2>Notes</h2><div className="list">{(d.notes || []).length ? d.notes.map(n => <div key={n.id} className="li"><div className="t"><b>{n.body}</b><small>{n.admin_email} · {fmtDT(n.created_at)}</small></div></div>) : <div className="sub">No notes yet.</div>}</div>
       {canEdit(A.me) ? <form className="row" style={{ marginTop: 8 }} onSubmit={async e => { e.preventDefault(); await rpc("admin_note_save", { p_target_type: "person", p_target_id: id, p_body: note.current.value }); note.current.value = ""; load(); }}><input className="search" ref={note} placeholder="Add a team note" required /><button className="btn sm">Save</button></form> : null}</div>
@@ -349,7 +349,7 @@ function DeletionDrawer({ d, close }) {
     <dl className="dl"><dt>Requested</dt><dd>{fmtDT(d.requested_at)}</dd><dt>Auto erase</dt><dd>{fmtDT(d.purge_after)}</dd><dt>Families</dt><dd>{(d.tribes || []).join(", ") || "No family"}</dd></dl>
     <p className="sub">People lose access right away. Data is erased after 30 days unless you erase now or keep the account.</p>
     {open && canBill(A.me) ? <div className="row" style={{ flexWrap: "wrap" }}>
-      <button className="btn ghost sm" onClick={() => A.confirm({ title: "Keep this account", body: "Cancel the deletion and restore access if the data is still here.", reason: true, onConfirm: async ({ reason }) => { try { await rpc("admin_cancel_deletion", { p_id: d.id, p_reason: reason }); A.toast("Deletion canceled"); close(); A.reload(); } catch (e) { A.toast(e.message); } } })}>Keep account</button>
+      <button className="btn ghost sm" onClick={() => A.confirm({ title: "Keep this account", body: "Cancel the deletion and restore access if the data is still here.", reason: true, onConfirm: async ({ reason }) => { try { await adminFetch(sb, "/api/admin/deletion", { method: "POST", body: JSON.stringify({ id: d.id, reason }) }); A.toast("Deletion canceled"); close(); A.reload(); } catch (e) { A.toast(e.message); } } })}>Keep account</button>
       <button className="btn danger sm" onClick={() => A.confirm({ title: "Erase now", body: "Permanently erase this request now. This cannot be undone.", reason: true, requireText: d.email || "ERASE", danger: true, onConfirm: async () => { try { await rpc("admin_purge_deletion", { p_id: d.id }); A.toast("Permanently erased"); close(); A.reload(); } catch (e) { A.toast(e.message); } } })}>Erase now</button>
     </div> : null}
   </div></Scrim>;
@@ -369,11 +369,7 @@ function TicketPane({ id, close }) {
     setBusy(status);
     try { await rpc("admin_ticket_reply", { p_ticket: id, p_body: text, p_internal: internal, p_status: status }); }
     catch (x) { setBusy(""); return A.toast(x.message || "Couldn't send"); }
-    if (!internal && t.source !== "app" && !t.user_id) {
-      try { await adminFetch(sb, "/api/admin/support-reply", { method: "POST", body: JSON.stringify({ ticket_id: id, body: text }) }); }
-      catch (x) { setBusy(""); return A.toast(x.message || "The reply was saved, but the email could not be sent."); }
-    }
-    A.toast(internal ? "Note added" : status === "resolved" ? "Sent and resolved" : "Reply sent");
+    A.toast(internal ? "Note added" : t.source === "website" || (!t.user_id && t.source !== "app") ? "Reply saved. It will be emailed shortly." : status === "resolved" ? "Sent and resolved" : "Reply sent");
     A.refreshCounts(); body.current.value = ""; note.current.checked = false; setBusy(""); setN(n + 1); A.reload();
   };
   return <div className="ticket-pane" key={id}>

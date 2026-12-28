@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(13);
+select plan(18);
 
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'authenticated', 'authenticated', 'owner-test@example.com', now()),
@@ -55,6 +55,23 @@ reset role;
 select is((select count(*)::int from memberships where tribe_code = 'CLOSE1' and status = 'active' and removed_at is null), 2, 'every member removed with the close is restored');
 select ok(not (select dead from push_subscriptions where endpoint = 'https://push.example/close-live'), 'the family live device comes back');
 select ok((select dead from push_subscriptions where endpoint = 'https://push.example/close-dead'), 'the family dead device stays dead');
+
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select lives_ok($$ select request_account_deletion() $$, 'Pat asks again');
+reset role;
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select lives_ok($$ select admin_cancel_deletion((select id from deletion_requests where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and canceled_at is null order by id desc limit 1), 'keep again') $$, 'owner keeps Pat again');
+reset role;
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select is(my_deletion_pending(), false, 'a kept request is not pending');
+reset role;
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select is((admin_purge_deletion((select id from deletion_requests where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and canceled_at is not null order by id desc limit 1)) ->> 'purged')::boolean, false, 'erase now does not purge a kept request');
+reset role;
+insert into private.app_secrets(name, value) values ('cron', 'test-cron-secret') on conflict (name) do update set value = excluded.value;
+set local role service_role;
+select is((select count(*)::int from apple_revoke_pending('test-cron-secret') where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'), 0, 'Apple revoke skips a kept request');
+reset role;
 
 select * from finish();
 rollback;

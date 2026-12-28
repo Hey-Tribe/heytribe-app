@@ -33,6 +33,34 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"admin_job_runs": {
+                  Row: {
+                    "job": string,"last_detail": NonNullable<Json>,"last_error": string | null,"last_finished_at": string | null,"last_ok": boolean | null,"last_started_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "job": string,"last_detail"?: NonNullable<Json>,"last_error"?: string | null,"last_finished_at"?: string | null,"last_ok"?: boolean | null,"last_started_at"?: string | null
+                  }
+                  Update: {
+                    "job"?: string,"last_detail"?: NonNullable<Json>,"last_error"?: string | null,"last_finished_at"?: string | null,"last_ok"?: boolean | null,"last_started_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"admin_notes": {
+                  Row: {
+                    "admin_email": string | null,"body": string,"created_at": string,"id": number,"target_id": string,"target_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_email"?: string | null,"body": string,"created_at"?: string,"id"?: never,"target_id": string,"target_type": string
+                  }
+                  Update: {
+                    "admin_email"?: string | null,"body"?: string,"created_at"?: string,"id"?: never,"target_id"?: string,"target_type"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"ai_usage": {
                   Row: {
                     "month": string,"tribe_code": string,"uses": number
@@ -145,14 +173,14 @@ isOneToOne: true
                   ]
                 },"deletion_requests": {
                   Row: {
-                    "apple_revoke_error": string | null,"apple_revoked_at": string | null,"done_at": string | null,"email": string | null,"id": number,"kind": string,"requested_at": string,"tribes": (string)[],"user_id": string | null
+                    "apple_revoke_error": string | null,"apple_revoked_at": string | null,"cancel_reason": string | null,"canceled_at": string | null,"done_at": string | null,"email": string | null,"id": number,"kind": string,"requested_at": string,"tribes": (string)[],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
+                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"cancel_reason"?: string | null,"canceled_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
                   }
                   Update: {
-                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
+                    "apple_revoke_error"?: string | null,"apple_revoked_at"?: string | null,"cancel_reason"?: string | null,"canceled_at"?: string | null,"done_at"?: string | null,"email"?: string | null,"id"?: never,"kind"?: string,"requested_at"?: string,"tribes"?: (string)[],"user_id"?: string | null
                   }
                   Relationships: [
                     
@@ -488,11 +516,20 @@ isOneToOne: false
             "admin_activation":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_audit_list":
+{ Args: { "p_action"?: string,"p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: Json
+                           },
 "admin_audit_recent":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
+"admin_billing_rows":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_campaign_save":
 { Args: { "p": Json }; Returns: string
+                           },
+"admin_cancel_deletion":
+{ Args: { "p_id": number,"p_reason": string }; Returns: Json
                            },
 "admin_daily":
 { Args: { "p_days"?: number }; Returns: {
@@ -504,16 +541,25 @@ isOneToOne: false
                            },
 "admin_deletion_requests":
 { Args: Record<PropertyKey, never>; Returns: {
-              "done_at": string,"email": string,"id": number,"kind": string,"purge_after": string,"requested_at": string,"tribes": (string)[]
+              "cancel_reason": string,"canceled_at": string,"done_at": string,"email": string,"id": number,"kind": string,"purge_after": string,"requested_at": string,"tribes": (string)[]
             }[]
+                           },
+"admin_email_log":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: Json
                            },
 "admin_errors":
 { Args: { "p_days"?: number }; Returns: {
               "area": string,"last_at": string,"line": number,"message": string,"n": number,"path": string,"source": string,"ua": string,"visitors": number
             }[]
                            },
+"admin_family_notes":
+{ Args: { "p_code": string }; Returns: Json
+                           },
 "admin_import_spend":
 { Args: { "p_rows": Json }; Returns: number
+                           },
+"admin_jobs":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_log":
 { Args: { "p_action": string,"p_after"?: Json,"p_before"?: Json,"p_ip"?: string,"p_reason"?: string,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
@@ -521,8 +567,20 @@ isOneToOne: false
 "admin_marketing":
 { Args: { "p_days"?: number }; Returns: Json
                            },
+"admin_note_save":
+{ Args: { "p_body": string,"p_target_id": string,"p_target_type": string }; Returns: number
+                           },
+"admin_ops":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_purge_deletion":
 { Args: { "p_id": number }; Returns: Json
+                           },
+"admin_push_log":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: Json
+                           },
+"admin_search":
+{ Args: { "p_q": string }; Returns: Json
                            },
 "admin_set_subscription":
 { Args: { "p_code": string,"p_note"?: string,"p_status": string,"p_trial_days"?: number }; Returns: undefined
@@ -563,6 +621,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: {
               "code": string,"created_at": string,"current_period_end": string,"items": number,"last_active": string,"logins": number,"name": string,"owner_email": string,"people": number,"status": string,"total": number,"trial_ends_at": string
             }[]
+                           },
+"admin_user_detail":
+{ Args: { "p_id": string }; Returns: Json
                            },
 "admin_users":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: {
@@ -623,6 +684,9 @@ isOneToOne: false
                            },
 "cron_purge_expired_deletions":
 { Args: { "p_secret": string }; Returns: number
+                           },
+"cron_record_job":
+{ Args: { "p_detail"?: Json,"p_error"?: string,"p_job": string,"p_ok": boolean,"p_secret": string }; Returns: undefined
                            },
 "doc_merge":
 { Args: { "p_code": string,"p_col": string,"p_id": string,"p_patch": Json }; Returns: undefined

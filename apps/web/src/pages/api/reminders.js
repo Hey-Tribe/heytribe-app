@@ -10,6 +10,7 @@ import { sendQueued } from "../../lib/api/_email.js";
 import { apnsReady, apnsClient } from "../../lib/api/_apns.js";
 import { fcmReady, fcmSend } from "../../lib/api/_fcm.js";
 import { appleSigninReady, revokePending } from "../../lib/api/_applesignin.js";
+import { recordJob } from "../../lib/api/_jobs.js";
 
 const pad = n => String(n).padStart(2, "0");
 function localNow(tz) {
@@ -99,6 +100,16 @@ async function stopOrphanBilling() {
 
 async function handler(req, res) {
   if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
+  try {
+    await runReminders(req, res);
+    await recordJob("reminders", true, null, { ok: true });
+  } catch (err) {
+    await recordJob("reminders", false, err && err.message ? err.message : String(err));
+    throw err;
+  }
+}
+
+async function runReminders(req, res) {
   let mail = {};
   try { mail = await sendQueued(rpc, process.env.CRON_SECRET); } catch (e) { mail = { error: e.message }; }
   // stop Stripe billing for families that were deleted while Premium was still running

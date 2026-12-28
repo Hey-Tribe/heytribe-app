@@ -622,3 +622,39 @@ test("revenuecat webhook syncs INITIAL_PURCHASE and EXPIRATION to billing_sync",
   delete process.env.REVENUECAT_WEBHOOK_SECRET;
   delete process.env.BILLING_SYNC_SECRET;
 });
+
+test("admin user actions refuse a missing login and a missing reason", async () => {
+  const { default: h } = await import("../src/pages/api/admin/users.js");
+  let r = resMock(); await h({ method: "POST", headers: {}, body: { action: "block", user_id: "x", reason: "test" } }, r);
+  assert.equal(r.code, 401);
+  r = resMock(); await h({ method: "POST", headers: { authorization: "Bearer t" }, body: { action: "block", user_id: "x" } }, r);
+  assert.equal(r.code, 400);
+});
+test("admin billing refunds stay behind admin authorization", async () => {
+  const { default: h } = await import("../src/pages/api/admin/billing.js");
+  const r = resMock(); await h({ method: "POST", headers: {}, body: { action: "refund", charge_id: "ch_1", confirm: "ch_1", reason: "test" } }, r);
+  assert.equal(r.code, 401);
+});
+test("admin status never returns secret values", async () => {
+  process.env.RESEND_API_KEY = "re_secret_value";
+  const { default: h } = await import("../src/pages/api/admin/status.js");
+  await withFetch(async url => {
+    if (String(url).includes("admin_whoami")) return new Response(JSON.stringify({ admin: true, role: "owner", email: "owner@example.com" }), { status: 200 });
+    return new Response("[]", { status: 200 });
+  }, async () => {
+    const r = resMock(); await h({ method: "GET", headers: { authorization: "Bearer t" } }, r);
+    assert.equal(r.code, 200);
+    assert.equal(r.body.configured.email, true);
+    assert.ok(!JSON.stringify(r.body).includes("re_secret_value"));
+  });
+  delete process.env.RESEND_API_KEY;
+});
+test("admin email previews use the real templates", async () => {
+  const { default: h } = await import("../src/pages/api/admin/templates.js");
+  await withFetch(async () => new Response(JSON.stringify({ admin: true, role: "readonly", email: "reader@example.com" }), { status: 200 }), async () => {
+    const r = resMock(); await h({ method: "GET", headers: { authorization: "Bearer t" }, query: { name: "welcome" } }, r);
+    assert.equal(r.code, 200);
+    assert.match(r.body.html, /Hey Tribe/);
+    assert.equal(r.body.name, "Welcome a new family");
+  });
+});

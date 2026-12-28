@@ -1,6 +1,7 @@
 import { watch } from "../../../lib/api/_watch.js";
 import { cronAllowed } from "../../../lib/api/_cron.js";
 import { sbServerHeaders as sbHeaders, sbUrl } from "../../../lib/api/_sb.js";
+import { recordJob } from "../../../lib/api/_jobs.js";
 // Daily numbers for the Squared Away Labs dashboard (app_daily_metrics), recomputed for the last 3 days.
 // Vercel Cron calls this at 01:30 UTC with the CRON_SECRET bearer.
 // It also runs the 30-day deletion purge. A failed purge is reported (Sentry + a non-200 answer) so it can't
@@ -8,6 +9,16 @@ import { sbServerHeaders as sbHeaders, sbUrl } from "../../../lib/api/_sb.js";
 async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
+  try {
+    await runDaily(req, res);
+    await recordJob("daily-metrics", true, null, { ok: true });
+  } catch (err) {
+    await recordJob("daily-metrics", false, err && err.message ? err.message : String(err));
+    throw err;
+  }
+}
+
+async function runDaily(req, res) {
   const r = await fetch(`${sbUrl()}/rest/v1/rpc/cron_daily_metrics`, {
     method: "POST",
     headers: sbHeaders({ "content-type": "application/json" }),

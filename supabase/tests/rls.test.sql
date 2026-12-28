@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(73);
+select plan(83);
 
 -- Two people, each with their own family; plus a third who asked to join family A and is still pending.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -99,6 +99,8 @@ select ok(not has_table_privilege('authenticated', 'public.ai_usage', 'select'),
 select is((select count(*)::int from calendar_feeds) + (select count(*)::int from email_log)
   + (select count(*)::int from portfolio_goals) + (select count(*)::int from push_log), 0, 'server-only tables return nothing to a signed-in user');
 select throws_ok($$ insert into email_log(key) values ('x') $$, '42501', null, 'server-only tables refuse writes');
+select throws_ok($$ select count(*) from admin_job_runs $$, '42501', null, 'job runs stay closed to signed-in users');
+select throws_ok($$ select count(*) from admin_notes $$, '42501', null, 'admin notes stay closed to signed-in users');
 reset role;
 
 -- 5. Rules that keep future changes safe
@@ -180,7 +182,15 @@ reset role;
 -- A signed-in family member who isn't on the admin list is refused by the role-checked admin functions.
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select throws_ok($$ select admin_team() $$, '42501', null, 'a normal user cannot list the admin team');
+select throws_ok($$ select admin_search('ana') $$, '42501', null, 'a normal user cannot search admin records');
+select throws_ok($$ select admin_user_detail('11111111-1111-1111-1111-111111111111') $$, '42501', null, 'a normal user cannot open a person record');
+select throws_ok($$ select admin_email_log() $$, '42501', null, 'a normal user cannot read the email log');
+select throws_ok($$ select admin_push_log() $$, '42501', null, 'a normal user cannot read the push log');
+select throws_ok($$ select admin_jobs() $$, '42501', null, 'a normal user cannot read job status');
+select throws_ok($$ select admin_audit_list() $$, '42501', null, 'a normal user cannot read the audit log');
+select throws_ok($$ select admin_cancel_deletion(1, 'keep') $$, '42501', null, 'a normal user cannot cancel a deletion');
 reset role;
+select throws_ok($$ select cron_record_job('wrong', 'reminders', true, null, '{}'::jsonb) $$, '42501', null, 'cron_record_job refuses a wrong secret');
 select ok((select apple_revoked_at is not null from deletion_requests where user_id = '22222222-2222-2222-2222-222222222222'), 'the deletion request shows the Apple revoke time');
 
 select * from finish();

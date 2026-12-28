@@ -33,11 +33,15 @@ export default function SalHubBridge() {
   useEffect(() => {
     if (!isEmbedded()) return;
 
-    const currentPath = () => window.location.pathname + window.location.search;
+    const currentPath = () => window.location.pathname + window.location.search + window.location.hash;
     postToHub({ type: "ready", path: currentPath() });
 
-    const emitRoute = () => {
-      postToHub({ type: "route", path: currentPath(), title: document.title });
+    const emitRoute = (detail) => {
+      postToHub({ type: "route", path: (detail && detail.path) || currentPath(), title: (detail && detail.title) || document.title });
+    };
+    const emitBadges = (detail) => {
+      if (!detail) return;
+      postToHub({ type: "badges", openSupport: detail.openSupport || 0, recentErrors: detail.recentErrors || 0 });
     };
 
     const emitExpired = () => {
@@ -59,16 +63,23 @@ export default function SalHubBridge() {
       }
     };
 
+    const onRoute = (event) => emitRoute(event.detail);
+    const onBadges = (event) => emitBadges(event.detail);
+
     window.addEventListener("message", onMessage);
     window.addEventListener("popstate", emitRoute);
     window.addEventListener("hashchange", emitRoute);
     window.addEventListener("sal-hub:session-expired", emitExpired);
+    window.addEventListener("sal-hub:route", onRoute);
+    window.addEventListener("sal-hub:badges", onBadges);
 
     return () => {
       window.removeEventListener("message", onMessage);
       window.removeEventListener("popstate", emitRoute);
       window.removeEventListener("hashchange", emitRoute);
       window.removeEventListener("sal-hub:session-expired", emitExpired);
+      window.removeEventListener("sal-hub:route", onRoute);
+      window.removeEventListener("sal-hub:badges", onBadges);
     };
   }, []);
 

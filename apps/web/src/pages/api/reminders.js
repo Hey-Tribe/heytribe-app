@@ -10,6 +10,7 @@ import { sendQueued } from "../../lib/api/_email.js";
 import { apnsReady, apnsClient } from "../../lib/api/_apns.js";
 import { fcmReady, fcmSend } from "../../lib/api/_fcm.js";
 import { appleSigninReady, revokePending } from "../../lib/api/_applesignin.js";
+import { recordJob } from "../../lib/api/_jobs.js";
 
 const pad = n => String(n).padStart(2, "0");
 function localNow(tz) {
@@ -99,6 +100,20 @@ async function stopOrphanBilling() {
 
 async function handler(req, res) {
   if (!cronAllowed(req)) return res.status(401).json({ error: "no" });
+  try {
+    const result = await runReminders();
+    const mailFailed = !!(result.mail && result.mail.error);
+    const ok = !mailFailed;
+    await recordJob("reminders", ok, mailFailed ? result.mail.error : null, result);
+    if (!ok) return res.status(500).json({ error: "Reminder mail failed.", ...result });
+    return res.status(200).json({ ok: true, ...result });
+  } catch (err) {
+    await recordJob("reminders", false, err && err.message ? err.message : String(err));
+    throw err;
+  }
+}
+
+async function runReminders() {
   let mail = {};
   try { mail = await sendQueued(rpc, process.env.CRON_SECRET); } catch (e) { mail = { error: e.message }; }
   // stop Stripe billing for families that were deleted while Premium was still running
@@ -143,7 +158,8 @@ async function handler(req, res) {
   }));
   if (apns) apns.close();
   if (keys.length || dead.length) await rpc("reminder_done", { p_secret: process.env.CRON_SECRET, p_keys: keys, p_dead: dead });
-  res.status(200).json({ ok: true, sent: count, subs: (feed.subs || []).length, ...mail });
+  return { sent: count, subs: (feed.subs || []).length, mail, ...mail };
 }
 
+export { runReminders };
 export default watch(handler);
